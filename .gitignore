@@ -1,0 +1,10 @@
+# Real bank statements
+/pdf/
+
+# Generated text output
+*.txt
+!requirements.txt
+
+# Python bytecode
+__pycache__/
+*.py[cod]

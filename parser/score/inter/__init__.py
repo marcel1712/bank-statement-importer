@@ -1,0 +1,1 @@
+"""Inter detector. Implementation pending."""
