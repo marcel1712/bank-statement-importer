@@ -92,6 +92,8 @@ podem vir `null`, mas estão sempre presentes.
 
 ## Modo fila
 
+Rodando o worker na máquina, só o RabbitMQ vai para o Docker.
+
 ```bash
 docker compose up -d rabbitmq
 python -m parser.worker
@@ -100,6 +102,26 @@ python -m parser.worker
 O worker consome `statement.parse` e publica em `statement.parsed`. A URL do broker vem
 de `RABBITMQ_URL` (padrão `amqp://guest:guest@localhost:5672/%2F`), e o painel do
 RabbitMQ fica em http://localhost:15672.
+
+### Com Docker
+
+```bash
+docker compose up -d --build
+docker compose logs -f parser
+```
+
+Sobe o RabbitMQ e o serviço `parser`, montado a partir do [`Dockerfile`](Dockerfile) em
+Python 3.10 slim e rodando como usuário sem privilégios.
+
+- O `parser` só sobe depois que o RabbitMQ está saudável e tem `restart: unless-stopped`.
+- A URL do broker vem de `RABBITMQ_URL`, definida no
+  [`docker-compose.yml`](docker-compose.yml).
+- Os PDFs chegam pelo volume `statement-uploads`, montado em `/data/uploads` somente para
+  leitura. Quem grava nele é o serviço em C#, usando o mesmo volume.
+- O [`.dockerignore`](.dockerignore) deixa entrar apenas `requirements.txt` e `parser/`, sem
+  PDFs, `.txt` gerados, `.git`, `.venv` ou caches.
+
+### Mensagens
 
 - A mensagem de entrada é `{ "importId", "filePath", "sha256", "correlationId" }`. A de
   saída é o mesmo envelope com o JSON do contrato em `result` e o `correlationId` também
@@ -263,7 +285,9 @@ vocabulário de layout viram `*` e `***`, e linhas de lançamento mostram só o 
 ```text
 docs/contrato-parser.md     Contrato entre o parser e o serviço em C#
 TASKS.md                    Plano, decisões e estrutura dos layouts reais
-docker-compose.yml          RabbitMQ local para o worker
+docker-compose.yml          RabbitMQ e o worker em container
+Dockerfile                  Imagem do worker
+.dockerignore               Só requirements.txt e parser/ entram na imagem
 parser/
   index.py                  CLI, imprime o JSON e cuida dos exit codes
   worker.py                 Modo fila com RabbitMQ

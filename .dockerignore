@@ -1,0 +1,20 @@
+# everything stays out unless listed, so a new folder with real statements never gets in by accident
+*
+!requirements.txt
+!parser
+
+# real bank statements
+pdf/
+**/pdf/
+
+# the worker needs no pdf, and generated text may hold statement content
+**/*.pdf
+**/*.txt
+!requirements.txt
+
+# git, local environment and caches
+.git
+.venv
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
