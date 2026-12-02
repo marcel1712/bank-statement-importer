@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "1.0",
+  "parserVersion": "0.1.0",
+  "status": "unsupported_version",
+  "error": {
+    "code": "unsupported_version",
+    "message": "no extraction profile for this bank and layout version"
+  },
+  "file": {
+    "sha256": "2b0d1382a26c7d2c6b450f414e16d5cdecd14c17bd6786cba31931c7a1917063",
+    "pages": 2
+  },
+  "bank": {
+    "code": "nubank",
+    "layoutVersion": "v1",
+    "score": 0.63,
+    "runnerUp": {
+      "code": "itau",
+      "score": 0.05
+    }
+  },
+  "account": null,
+  "period": null,
+  "balances": null,
+  "transactions": null
+}

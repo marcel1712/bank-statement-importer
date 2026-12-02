@@ -6,6 +6,8 @@ Everything here is invented. The layouts copy only the structure of real stateme
 (column titles, positions, account line format and metadata), never their content.
 """
 import argparse
+import hashlib
+import json
 import sys
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -714,14 +716,133 @@ def write_samples(out_dir: Path = SAMPLES_DIR) -> list:
     return written
 
 
+# golden files
+# the expected json is built from what the generator wrote, never from the parser output
+# otherwise the test would only check that the parser agrees with itself
+# scores and messages are written here by hand, a change in a weight has to update them on purpose
+
+SCHEMA_VERSION = "1.0"
+PARSER_VERSION = "0.1.0"
+
+MESSAGE_UNKNOWN_BANK = "bank could not be identified with a clear margin"
+MESSAGE_NO_PROFILE = "no extraction profile for this bank and layout version"
+MESSAGE_NO_TEXT = "pdf has no text layer, it is probably scanned"
+MESSAGE_ENCRYPTED = "pdf is protected by a password"
+MESSAGE_INVALID = "file is not a readable pdf"
+
+
+def expected_base(status_code: str, pdf: bytes, pages: int, message=None, bank=None) -> dict:
+    return {
+        "schemaVersion": SCHEMA_VERSION,
+        "parserVersion": PARSER_VERSION,
+        "status": status_code,
+        "error": None if message is None else {"code": status_code, "message": message},
+        "file": {"sha256": hashlib.sha256(pdf).hexdigest(), "pages": pages},
+        "bank": bank,
+        "account": None,
+        "period": None,
+        "balances": None,
+        "transactions": None,
+    }
+
+
+def contract_money(value: Decimal) -> str:
+    return f"{value:.2f}"
+
+
+def itau_v1_pages(statement: ItauV1Statement) -> dict:
+    # the page of each transaction comes from the same pagination that drew the pdf
+    pages = {}
+    for page_number, rows in enumerate(paginate(itau_v1_rows(statement)), start=1):
+        for _, row in rows:
+            if row[0] == "transaction":
+                pages[row[2]] = page_number
+    return pages
+
+
+def expected_itau_v1(pdf: bytes) -> dict:
+    statement = itau_v1()
+    pages = itau_v1_pages(statement)
+    transactions = []
+    seen = {}
+    index = 0
+    for day_index, day in enumerate(statement.days):
+        for item_index, t in enumerate(day):
+            kind = "debit" if t.amount < 0 else "credit"
+            # synthetic descriptions have no accents, so upper case and single spaces are enough
+            normalized = " ".join(t.description.upper().split())
+            key = (t.day, abs(t.amount), kind, normalized)
+            seen[key] = seen.get(key, 0) + 1
+            transactions.append({
+                "index": index,
+                "page": pages[(day_index, item_index)],
+                "date": t.day.isoformat(),
+                "description": t.description,
+                "normalizedDescription": normalized,
+                "amount": contract_money(abs(t.amount)),
+                "type": kind,
+                "occurrence": seen[key],
+            })
+            index += 1
+    result = expected_base("success", pdf, len(paginate(itau_v1_rows(statement))))
+    result.update({
+        "bank": {"code": "itau", "layoutVersion": "v1", "score": 0.66,
+                 "runnerUp": {"code": "nubank", "score": 0.05}},
+        "account": {"agency": statement.agency, "number": statement.account},
+        "period": {"start": statement.period_start.isoformat(), "end": statement.period_end.isoformat()},
+        "balances": {
+            "opening": contract_money(statement.opening_balance),
+            "closing": contract_money(statement.closing_balance()),
+            "check": "ok",
+        },
+        "transactions": transactions,
+    })
+    return result
+
+
+EXPECTED = {
+    "itau_v1.pdf": expected_itau_v1,
+    "itau_v2.pdf": lambda pdf: expected_base(
+        "unsupported_version", pdf, 2, MESSAGE_NO_PROFILE,
+        {"code": "itau", "layoutVersion": "v2", "score": 0.76, "runnerUp": {"code": "nubank", "score": 0.0}}),
+    "nubank_v1.pdf": lambda pdf: expected_base(
+        "unsupported_version", pdf, 2, MESSAGE_NO_PROFILE,
+        {"code": "nubank", "layoutVersion": "v1", "score": 0.63, "runnerUp": {"code": "itau", "score": 0.05}}),
+    "unknown_bank.pdf": lambda pdf: expected_base("unknown_bank", pdf, 1, MESSAGE_UNKNOWN_BANK),
+    "ambiguous.pdf": lambda pdf: expected_base("unknown_bank", pdf, 1, MESSAGE_UNKNOWN_BANK),
+    "scanned.pdf": lambda pdf: expected_base("no_text_layer", pdf, 1, MESSAGE_NO_TEXT),
+    # pages stay 0, the count of an encrypted file cannot be trusted before the password
+    "encrypted.pdf": lambda pdf: expected_base("encrypted", pdf, 0, MESSAGE_ENCRYPTED),
+    "invalid.pdf": lambda pdf: expected_base("invalid_pdf", pdf, 0, MESSAGE_INVALID),
+}
+
+
+def expected_name(pdf_name: str) -> str:
+    return pdf_name.replace(".pdf", ".expected.json")
+
+
+def expected_bytes(pdf_name: str, pdf: bytes) -> bytes:
+    # same format the contract asks of the cli, so the golden test compares bytes
+    return (json.dumps(EXPECTED[pdf_name](pdf), ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
+def write_expected(out_dir: Path = SAMPLES_DIR) -> list:
+    written = []
+    for name in SAMPLES:
+        path = out_dir / expected_name(name)
+        path.write_bytes(expected_bytes(name, (out_dir / name).read_bytes()))
+        written.append(path)
+    return written
+
+
 def main(argv=None) -> int:
     arg_parser = argparse.ArgumentParser(
         prog="python -m parser.samples.generate",
-        description="Write the synthetic statement PDFs.",
+        description="Write the synthetic statement PDFs and their expected json.",
     )
     arg_parser.add_argument("--out", type=Path, default=SAMPLES_DIR, help="folder for the generated files")
     args = arg_parser.parse_args(argv)
-    for path in write_samples(args.out):
+    for path in write_samples(args.out) + write_expected(args.out):
         print(path)
     return 0
 

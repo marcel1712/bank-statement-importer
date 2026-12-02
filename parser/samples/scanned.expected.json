@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.0",
+  "parserVersion": "0.1.0",
+  "status": "no_text_layer",
+  "error": {
+    "code": "no_text_layer",
+    "message": "pdf has no text layer, it is probably scanned"
+  },
+  "file": {
+    "sha256": "d9d76a7728045ec0dfa389bda77b811d88c69a592f43c343ca3ab49890390fcc",
+    "pages": 1
+  },
+  "bank": null,
+  "account": null,
+  "period": null,
+  "balances": null,
+  "transactions": null
+}

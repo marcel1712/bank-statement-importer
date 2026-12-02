@@ -326,9 +326,11 @@ python -m parser.index parser/samples/scanned.pdf; echo "exit $?"
 pytest parser/tests/test_cli.py
 ```
 
-### [ ] T21. Golden files e testes de ponta a ponta
+### [x] T21. Golden files e testes de ponta a ponta
 **Objetivo.** Travar a saída com JSON esperado e provar que nada vaza para o log.
 **Arquivos.** criar `parser/samples/itau_v1.expected.json` e os `.expected.json` dos casos de erro, `parser/tests/test_golden.py`
+- os `.expected.json` são montados pelo gerador a partir dos dados que ele escreveu no PDF, nunca a partir da saída do parser. Pontuações e mensagens ficam escritas à mão, então mudar um peso obriga a atualizar o golden
+- `python -m parser.samples.generate` grava os PDFs e os `.expected.json`
 - `itau_v1.pdf` gera exatamente o `expected.json`, byte a byte
 - rodar duas vezes gera a mesma saída
 - `nubank_v1.pdf` e `itau_v2.pdf` geram `unsupported_version` com `bank.code` e `bank.layoutVersion` preenchidos

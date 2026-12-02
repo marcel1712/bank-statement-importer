@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.0",
+  "parserVersion": "0.1.0",
+  "status": "invalid_pdf",
+  "error": {
+    "code": "invalid_pdf",
+    "message": "file is not a readable pdf"
+  },
+  "file": {
+    "sha256": "156f4db19ff218dfac2114b5155ee2ce871da22c10848cc0b62ae717a5e69d7f",
+    "pages": 0
+  },
+  "bank": null,
+  "account": null,
+  "period": null,
+  "balances": null,
+  "transactions": null
+}
