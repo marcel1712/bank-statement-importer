@@ -266,9 +266,11 @@ pytest parser/tests/test_samples.py
 **Pronto quando.** A lista de linhas brutas do `itau_v1.pdf` bate com o que o gerador escreveu, na mesma ordem, e nenhuma Razão Social ou CNPJ/CPF inventado aparece.
 **Como verificar.** `pytest parser/tests/test_extract.py`
 
-### [ ] T16. Normalização
+### [x] T16. Normalização
 **Objetivo.** Converter as linhas brutas nos campos do contrato.
 **Arquivos.** criar `parser/normalize.py`, `parser/tests/test_normalize.py`
+- valor zero vira `credit`, e o dígito verificador `X` (usado pelo BB) é mantido na conta
+- no Itaú v1 real os 58 lançamentos normalizam sem erro e todas as datas caem dentro do período
 - `amount` positivo em string com duas casas, `type` credit ou debit pelo sinal
 - data ISO, com o ano tirado do período quando a linha só tem dia e mês (necessário no Itaú v2 depois)
 - `normalizedDescription` em maiúsculas, sem acento, com espaços colapsados
