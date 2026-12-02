@@ -16,6 +16,7 @@ Decisões aprovadas em 2026-12-02
 - JSON com `indent=2`, chaves na ordem do contrato, UTF-8 sem escapar acentos, `score` com duas casas e quebra de linha no fim.
 - Python 3.10.
 - Até segunda só Itaú (completo) e Nubank (identificação). BB e Inter ficam para depois do worker.
+- Layout identificado em que a conta (ou o período, quando também não há lançamentos) não aparece na região do perfil vira `unsupported_version`, com `bank` preenchido.
 - Itaú v1 é a exportação "Lançamentos" do internet banking. Itaú v2 é o extrato mensal (eStatements), só identificação por enquanto.
 - Zona confiável não é só porcentagem da página. Cabeçalho confiável é o que fica acima da linha de títulos das colunas na página 1, mais as linhas repetidas na mesma posição em todas as páginas. Linha com cara de lançamento (data e valor) é sempre corpo, em qualquer posição.
 - Nome de fonte é sinal forte. `producer` é sinal fraco, porque vários bancos usam o mesmo gerador.
@@ -299,13 +300,14 @@ pytest parser/tests/test_samples.py
 
 ## Bloco E. CLI, JSON do contrato e golden files
 
-### [ ] T19. Montagem do resultado
+### [x] T19. Montagem do resultado
 **Objetivo.** Juntar tudo num pipeline que devolve o dicionário do contrato em qualquer cenário.
 **Arquivos.** criar `parser/result.py`, `parser/pipeline.py`, `parser/tests/test_result.py`
 - todas as chaves sempre presentes, com `null` quando o status não é `success`
 - `error` com `code` igual ao status e mensagem técnica sem dados do extrato
 - `score` arredondado em duas casas para não variar entre máquinas
-- decidir com o Marcel o status quando o layout é identificado mas a conta não aparece na região do perfil (o contrato não tem um status para isso, a sugestão é `unsupported_version`)
+- layout identificado mas sem conta na região do perfil vira `unsupported_version` com `bank` preenchido (decidido em 2026-12-02). Vale também para extrato sem período impresso e sem lançamentos
+- nos PDFs reais o Itaú v1 dá `success` com 58 lançamentos e `check: ok`, Itaú v2 e Nubank dão `unsupported_version` e os outros 10 dão `unknown_bank`
 **Pronto quando.** Cada status do contrato gera um dicionário com as chaves certas.
 **Como verificar.** `pytest parser/tests/test_result.py`
 
