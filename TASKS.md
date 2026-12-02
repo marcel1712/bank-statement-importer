@@ -165,14 +165,16 @@ pytest parser/tests/test_samples.py
 **Pronto quando.** Testes cobrem formatos válidos, inválidos e o sinal negativo.
 **Como verificar.** `pytest parser/tests/test_patterns.py`
 
-### [ ] T08. Features da fase 1
+### [x] T08. Features da fase 1
 **Objetivo.** Montar o objeto `Features`, com as evidências separadas por zona, para os detectores usarem.
 **Arquivos.** `parser/features.py`, `parser/tests/test_features.py`
 - metadados, nomes de fontes, tamanho da página
 - texto do cabeçalho confiável, do rodapé e das linhas repetidas
 - títulos das colunas na ordem
-- formato de agência e conta como verdadeiro ou falso, sem guardar os números
+- formato de agência e conta guardado só como forma mascarada (`agencia 9999 conta 9999999-9`), sem os números
 - texto do corpo só em memória, marcado como evidência fraca
+- todo texto normalizado sem acento, em minúsculas, com dinheiro como `<money>` e dígitos como `9`
+- campos com valor padrão, para os testes montarem `Features` à mão
 **Pronto quando.** `Features` do `itau_v1.pdf` não contém agência, conta nem valores, e o teste confere isso.
 **Como verificar.** `pytest parser/tests/test_features.py`
 
