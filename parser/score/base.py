@@ -152,13 +152,20 @@ def header(needle: str) -> Rule:
     return Rule(f"header:{needle}", HEADER, lambda f: any_contains(f.header_text, needle))
 
 
+def header_line(text: str) -> Rule:
+    # the whole line has to be this text, for short labels that other banks also use inside a longer line
+    return Rule(f"header_line:{text}", HEADER, lambda f: fold(text) in f.header_text)
+
+
 def footer(needle: str) -> Rule:
     return Rule(f"footer:{needle}", FOOTER, lambda f: any_contains(f.footer_text, needle))
 
 
 def column_titles(titles: str) -> Rule:
-    # the whole row has to match, in the same order, this is the fingerprint of the layout
-    return Rule(f"titles:{titles}", COLUMN_TITLES, lambda f: fold(titles) in f.column_titles)
+    # the titles have to show up together and in the same order, this is the fingerprint of the layout
+    # a legend can share the row, like the A = agendamento of the Itaú monthly statement
+    return Rule(f"titles:{titles}", COLUMN_TITLES,
+                lambda f: any(fold(titles) in row for row in f.column_titles))
 
 
 def account_shape(shape: str) -> Rule:

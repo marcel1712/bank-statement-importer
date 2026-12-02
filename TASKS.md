@@ -193,9 +193,12 @@ pytest parser/tests/test_samples.py
 **Pronto quando.** Texto no corpo sozinho nunca passa do limite mínimo de pontuação, e `producer` sozinho também não.
 **Como verificar.** `pytest parser/tests/score/test_base.py`
 
-### [ ] T10. Detector Itaú v1 e v2
+### [x] T10. Detector Itaú v1 e v2
 **Objetivo.** Árvore determinística do Itaú com os sinais da referência, primeiro metadados e fontes, depois cabeçalho e rodapé, depois títulos das colunas.
 **Arquivos.** `parser/score/itau/__init__.py`, `v1.py`, `v2.py`, `parser/tests/score/test_itau.py`
+- regra de títulos aceita a sequência contida na linha, para a legenda `A = agendamento` do v2
+- nova regra `header_line` de linha exata, porque o Bradesco tem `Extrato Mensal / Por Período` no cabeçalho
+- nos PDFs reais o Itaú v1 deu 0,79 e o v2 deu 0,86, o Nubank deu 0,05 e os outros bancos 0
 **Pronto quando.** `itau_v1.pdf` dá itaú v1, `itau_v2.pdf` dá itaú v2, Nubank e unknown dão pontuação baixa. `Features` montado à mão com a fonte `ItauDisplay-Regular` sobe a pontuação do v1.
 **Como verificar.** `pytest parser/tests/score/test_itau.py`
 
