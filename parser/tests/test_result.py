@@ -43,7 +43,7 @@ def test_error_code_matches_status(results, name):
 
 @pytest.mark.parametrize("name, code", [
     ("itau_v1.pdf", status.SUCCESS),
-    ("itau_v2.pdf", status.UNSUPPORTED_VERSION),
+    ("itau_v2.pdf", status.SUCCESS),
     ("nubank_v1.pdf", status.UNSUPPORTED_VERSION),
     ("unknown_bank.pdf", status.UNKNOWN_BANK),
     ("ambiguous.pdf", status.UNKNOWN_BANK),
@@ -80,7 +80,7 @@ def test_scores_have_two_decimals(results):
 
 @pytest.mark.parametrize("name, code, version", [
     ("nubank_v1.pdf", "nubank", "v1"),
-    ("itau_v2.pdf", "itau", "v2"),
+    ("bb_v1.pdf", "bb", "v1"),
 ])
 def test_unsupported_keeps_the_bank(results, name, code, version):
     r = results[name]

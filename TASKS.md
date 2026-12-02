@@ -16,6 +16,7 @@ Decisões aprovadas em 2026-12-02
 - JSON com `indent=2`, chaves na ordem do contrato, UTF-8 sem escapar acentos, `score` com duas casas e quebra de linha no fim.
 - Python 3.10.
 - Até segunda só Itaú (completo) e Nubank (identificação). BB e Inter ficam para depois do worker.
+- Itaú v2 com aplicação automática (`SALDO APLIC AUT MAIS`) tem `opening` = `Saldo anterior`, `closing` = `Saldo em C/C` e `check` = `unavailable`, porque o banco move dinheiro para a aplicação e credita rendimento sem imprimir como lançamento (decidido em 2026-12-02). As versões continuam v1 = Lançamentos e v2 = mensal, mesmo com os arquivos de `pdf/itau/` nomeados ao contrário.
 - BB tem duas versões. v1 é o extrato "Consultas" do internet banking (impressão do Chrome e download iText têm a mesma tabela), v2 é o layout do PDFium. O Inter fica sem detector até existir um extrato real em `pdf/inter/` (decidido em 2026-12-02).
 - Layout identificado em que a conta (ou o período, quando também não há lançamentos) não aparece na região do perfil vira `unsupported_version`, com `bank` preenchido.
 - Itaú v1 é a exportação "Lançamentos" do internet banking. Itaú v2 é o extrato mensal (eStatements), só identificação por enquanto.
@@ -43,9 +44,12 @@ Levantada com `inspect_layout` em 2026-12-02. Só estrutura, nenhum dado de clie
 **Itaú v2, extrato mensal**
 - metadados `creator=eStatements`, `producer=PDF Export`
 - fontes `MyriadPro-*` e `POSTP_Novo_ExtCons`
-- cabeçalho repetido `extrato mensal` e `ag 9999 cc 99999-9 <mês> 9999`
-- títulos `data | descrição | entradas R$ (créditos) | saídas R$ (débitos) | saldo R$`
-- datas `dd/mm` sem ano, várias seções (conta, cheque especial, investimentos)
+- cabeçalho repetido `extrato mensal` e `ag 9999 cc 99999-9 <mês> 9999` (o período é o mês do cabeçalho)
+- página 1 com bloco do cliente, resumo e legenda à esquerda (x 56–160). Tabela `Conta Corrente | Movimentação` com títulos em y 587, nas outras páginas em y 85
+- títulos `data | descrição | entradas R$ (créditos) | saídas R$ (débitos) | saldo R$`, data x 150, descrição x 208, entradas terminam em ~396, saídas em ~456, saldo em ~549
+- datas `dd/mm` sem ano e só na primeira linha do dia, descrições de uma linha
+- `Saldo anterior`, `SALDO APLIC AUT MAIS` por dia (saldo da aplicação automática), `Saldo em C/C` e `Saldo final` (= C/C + aplicação)
+- depois de `Saldo final` vêm lançamentos futuros, rendimentos e cheque especial, com valores nas mesmas colunas
 
 **Nubank v1**
 - metadados `producer=openhtmltopdf.com` (o mesmo do Itaú v1)
@@ -386,9 +390,12 @@ pytest parser/tests/test_cli.py
 **Pronto quando.** Cada PDF sintético é reconhecido pelo próprio detector, fica baixo nos outros, e o classificador devolve `unsupported_version` para eles.
 **Como verificar.** `pytest parser/tests/score/ parser/tests/test_classify.py parser/tests/test_golden.py`
 
-### [ ] T25. Extração do Itaú v2 (extrato mensal)
+### [x] T25. Extração do Itaú v2 (extrato mensal)
 **Objetivo.** Perfil e extração do extrato mensal, com entradas e saídas em colunas separadas e datas sem ano.
-**Arquivos.** `parser/profiles/itau_v2.py`, `parser/samples/generate.py`, testes e golden file do v2
+**Arquivos.** `parser/profiles/itau_v2.py`, `parser/profiles/base.py`, `parser/extract.py`, `parser/balances.py`, `parser/patterns.py`, `parser/samples/generate.py`, `parser/tests/test_itau_v2.py` e golden file do v2
+- a abordagem agora é escolhida pelo perfil. v1 começa a linha pela data, v2 por qualquer valor, herda a data, lê entradas e saídas, tira o período do mês do cabeçalho, descarta o saldo da aplicação e para em `Saldo final`
+- no real, o mensal dá `success` com 3 lançamentos e `check: unavailable`, e o Lançamentos continua com 58 e `ok`
+- o sintético do v2 foi refeito igual ao real, com bloco do cliente, legenda, datas herdadas, aplicação automática e as seções depois de `Saldo final`
 **Pronto quando.** `itau_v2.pdf` gera `success` com o JSON esperado.
 **Como verificar.** `pytest -v`
 

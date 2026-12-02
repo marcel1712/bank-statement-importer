@@ -9,7 +9,7 @@ from decimal import Decimal
 from typing import Optional
 
 from parser import patterns
-from parser.extract import CLOSING, DAY_BALANCE, OPENING
+from parser.extract import CLOSING, DAY_BALANCE, INVESTMENT, OPENING
 from parser.normalize import CREDIT, DEBIT, format_money
 
 OK = "ok"
@@ -64,8 +64,13 @@ def check_balances(opening: Optional[Decimal], closing: Optional[Decimal], trans
 def build_balances(rows: list, transactions: list) -> Balances:
     opening = opening_balance(rows)
     closing = closing_balance(rows)
+    check = check_balances(opening, closing, transactions)
+    if any(row.kind == INVESTMENT for row in rows):
+        # with automatic investment the bank moves money to the investment and credits its earnings
+        # without printing them as transactions, so the sum can never close (decided with Marcel)
+        check = UNAVAILABLE
     return Balances(
         opening=format_money(opening) if opening is not None else None,
         closing=format_money(closing) if closing is not None else None,
-        check=check_balances(opening, closing, transactions),
+        check=check,
     )

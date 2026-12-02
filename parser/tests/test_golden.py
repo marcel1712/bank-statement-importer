@@ -69,7 +69,7 @@ def test_itau_v1_golden_has_the_cases_that_matter():
 
 @pytest.mark.parametrize("name, code, version", [
     ("nubank_v1.pdf", "nubank", "v1"),
-    ("itau_v2.pdf", "itau", "v2"),
+    ("bb_v2.pdf", "bb", "v2"),
 ])
 def test_unsupported_versions_keep_their_bank(runs, name, code, version):
     result = json.loads(runs[name].stdout)

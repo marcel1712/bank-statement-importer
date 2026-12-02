@@ -1,11 +1,12 @@
 """Extraction profiles, one per bank and layout version."""
 from typing import Optional
 
-from parser.profiles import itau_v1
+from parser.profiles import itau_v1, itau_v2
 from parser.profiles.base import Profile
 
 PROFILES = {
     ("itau", "v1"): itau_v1.PROFILE,
+    ("itau", "v2"): itau_v2.PROFILE,
 }
 
 

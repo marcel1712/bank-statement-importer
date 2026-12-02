@@ -1,14 +1,11 @@
 {
   "schemaVersion": "1.0",
   "parserVersion": "0.1.0",
-  "status": "unsupported_version",
-  "error": {
-    "code": "unsupported_version",
-    "message": "no extraction profile for this bank and layout version"
-  },
+  "status": "success",
+  "error": null,
   "file": {
-    "sha256": "872563d009c2c19c7fb361acba115b56db07cf2734eb952e097350c78c6eaa70",
-    "pages": 2
+    "sha256": "e4f9b42c16cacc51f323451b620fe56b21405601d353cfd580195fd0d69b31aa",
+    "pages": 3
   },
   "bank": {
     "code": "itau",
@@ -19,8 +16,49 @@
       "score": 0.0
     }
   },
-  "account": null,
-  "period": null,
-  "balances": null,
-  "transactions": null
+  "account": {
+    "agency": "1234",
+    "number": "56789-0"
+  },
+  "period": {
+    "start": "2026-11-01",
+    "end": "2026-11-30"
+  },
+  "balances": {
+    "opening": "1000.00",
+    "closing": "0.00",
+    "check": "unavailable"
+  },
+  "transactions": [
+    {
+      "index": 0,
+      "page": 1,
+      "date": "2026-11-03",
+      "description": "PAG BOLETO ENERGIA 03/11",
+      "normalizedDescription": "PAG BOLETO ENERGIA 03/11",
+      "amount": "150.00",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 1,
+      "page": 1,
+      "date": "2026-11-03",
+      "description": "TED RECEBIDA DISTRIB BETA",
+      "normalizedDescription": "TED RECEBIDA DISTRIB BETA",
+      "amount": "2300.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 2,
+      "page": 1,
+      "date": "2026-11-03",
+      "description": "PIX TRANSF COMERCIO ALFA",
+      "normalizedDescription": "PIX TRANSF COMERCIO ALFA",
+      "amount": "850.00",
+      "type": "credit",
+      "occurrence": 1
+    }
+  ]
 }

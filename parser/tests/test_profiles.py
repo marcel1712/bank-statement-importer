@@ -24,7 +24,7 @@ def test_get_profile():
     assert PROFILE.version == "v1"
 
 
-@pytest.mark.parametrize("bank, version", [("itau", "v2"), ("nubank", "v1"), ("bb", "v1"), ("itau", "v9")])
+@pytest.mark.parametrize("bank, version", [("nubank", "v1"), ("bb", "v1"), ("bb", "v2"), ("itau", "v9")])
 def test_banks_without_profile(bank, version):
     assert get_profile(bank, version) is None
 
