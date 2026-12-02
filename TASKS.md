@@ -244,7 +244,7 @@ pytest parser/tests/test_samples.py
 **Pronto quando.** `get_profile("itau", "v1")` devolve o perfil e banco sem perfil devolve `None`.
 **Como verificar.** `pytest parser/tests/test_profiles.py`
 
-### [ ] T14. Conta e período
+### [x] T14. Conta e período
 **Objetivo.** Ler agência, conta e período só pelas regiões (`clip`) do perfil.
 **Arquivos.** criar `parser/extract.py`, `parser/tests/test_extract.py`
 - o Itaú v1 real imprime um período na página 1 (visto com `find_period` na T07), então o perfil lê esse período e o sintético precisa ganhar essa linha
@@ -296,6 +296,7 @@ pytest parser/tests/test_samples.py
 - todas as chaves sempre presentes, com `null` quando o status não é `success`
 - `error` com `code` igual ao status e mensagem técnica sem dados do extrato
 - `score` arredondado em duas casas para não variar entre máquinas
+- decidir com o Marcel o status quando o layout é identificado mas a conta não aparece na região do perfil (o contrato não tem um status para isso, a sugestão é `unsupported_version`)
 **Pronto quando.** Cada status do contrato gera um dicionário com as chaves certas.
 **Como verificar.** `pytest parser/tests/test_result.py`
 
