@@ -131,10 +131,13 @@ pytest parser/tests/test_samples.py
 
 ## Bloco B. Leitura de zonas e features (fase 1, sem dados do cliente)
 
-### [ ] T05. Abrir o PDF e classificar falhas de arquivo
+### [x] T05. Abrir o PDF e classificar falhas de arquivo
 **Objetivo.** `reader.py` abre o PDF e devolve um status conhecido em vez de exceção.
-**Arquivos.** `parser/reader.py`, `parser/tests/test_reader.py`
+**Arquivos.** `parser/reader.py`, `parser/status.py`, `parser/tests/test_reader.py`
 - `invalid_pdf`, `encrypted` e `no_text_layer` (nenhuma página com texto)
+- PDF que o MuPDF precisou reparar (arquivo cortado) também vira `invalid_pdf`, para não devolver extrato pela metade
+- avisos do MuPDF desligados, para não sujar o stderr
+- arquivo inexistente continua sendo exceção, porque é erro de quem chamou
 - SHA-256 do arquivo e quantidade de páginas
 **Pronto quando.** Cada PDF de borda da T04 gera o status certo.
 **Como verificar.** `pytest parser/tests/test_reader.py`
