@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -128,3 +129,74 @@ def test_itau_v1_sample_matches_the_generator():
         assert t.normalized_description == normalize.normalize_description(w.description)
         assert Decimal(t.amount) == abs(w.amount)
         assert t.type == ("debit" if w.amount < 0 else "credit")
+
+
+# occurrence
+
+def tx(n, day="2026-11-05", amount="45.00", kind="debit", description="PIX ENVIADO PADARIA"):
+    return normalize.Transaction(
+        index=n, page=1, date=day, description=description,
+        normalized_description=normalize.normalize_description(description),
+        amount=amount, type=kind,
+    )
+
+
+def occurrences(transactions):
+    return [t.occurrence for t in normalize.number_occurrences(transactions)]
+
+
+def test_occurrence_two_equal_purchases():
+    assert occurrences([tx(0), tx(1)]) == [1, 2]
+
+
+def test_occurrence_three_in_a_row():
+    assert occurrences([tx(0), tx(1), tx(2)]) == [1, 2, 3]
+
+
+def test_occurrence_keeps_pdf_order_when_interleaved():
+    other = tx(1, description="TED RECEBIDA", kind="credit")
+    assert occurrences([tx(0), other, tx(2)]) == [1, 1, 2]
+
+
+@pytest.mark.parametrize("changed", [
+    {"day": "2026-11-06"},
+    {"amount": "45.01"},
+    {"kind": "credit"},
+    {"description": "PIX ENVIADO PADARIA 2"},
+])
+def test_occurrence_any_field_difference_starts_over(changed):
+    assert occurrences([tx(0), tx(1, **changed)]) == [1, 1]
+
+
+def test_occurrence_uses_the_normalized_description():
+    # only accents and spaces differ, so it is the same transaction text
+    a = tx(0, description="Pagamento  café")
+    b = tx(1, description="PAGAMENTO CAFE")
+    assert occurrences([a, b]) == [1, 2]
+
+
+def test_occurrence_ignores_page_and_index():
+    a = tx(0)
+    b = replace(tx(7), page=3)
+    assert occurrences([a, b]) == [1, 2]
+
+
+def test_occurrence_does_not_change_other_fields():
+    original = [tx(0), tx(1)]
+    numbered = normalize.number_occurrences(original)
+    assert [replace(t, occurrence=1) for t in numbered] == original
+
+
+def test_itau_v1_sample_duplicate_pair():
+    statement = generate.itau_v1()
+    profile = get_profile("itau", "v1")
+    with pymupdf.open(generate.SAMPLES_DIR / "itau_v1.pdf") as doc:
+        rows = extract.extract_rows(doc, profile)
+    got = normalize.normalize_transactions(rows, (statement.period_start, statement.period_end))
+    repeated = [t for t in got if t.occurrence > 1]
+    assert len(repeated) == 1
+    second = repeated[0]
+    first = [t for t in got if normalize.occurrence_key(t) == normalize.occurrence_key(second)]
+    assert [t.occurrence for t in first] == [1, 2]
+    assert (second.date, second.amount, second.type) == ("2026-11-05", "45.00", "debit")
+    assert second.normalized_description == "PIX ENVIADO"

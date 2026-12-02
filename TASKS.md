@@ -278,9 +278,11 @@ pytest parser/tests/test_samples.py
 **Pronto quando.** Testes unitários cobrem acento, espaços, sinal, virada de ano (dezembro e janeiro).
 **Como verificar.** `pytest parser/tests/test_normalize.py`
 
-### [ ] T17. Occurrence
+### [x] T17. Occurrence
 **Objetivo.** Numerar lançamentos iguais (data, valor, tipo e descrição normalizada) dentro do mesmo extrato.
 **Arquivos.** `parser/normalize.py`, `parser/tests/test_normalize.py`
+- `normalize_transactions` já devolve os lançamentos numerados, na ordem do PDF
+- o Itaú v1 real não tem lançamentos repetidos, todos ficaram com `occurrence` 1
 **Pronto quando.** Os dois lançamentos idênticos do `itau_v1.pdf` saem com `occurrence` 1 e 2, e lançamentos diferentes ficam com 1.
 **Como verificar.** `pytest parser/tests/test_normalize.py -k occurrence`
 

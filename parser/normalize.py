@@ -5,7 +5,7 @@ with a dot and two decimals, like "1250.50".
 """
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Optional
 
@@ -76,4 +76,21 @@ def normalize_transactions(rows: list, period: Optional[tuple]) -> list:
             amount=format_money(abs(value)),
             type=DEBIT if value < 0 else CREDIT,
         ))
-    return transactions
+    return number_occurrences(transactions)
+
+
+def occurrence_key(t: Transaction) -> tuple:
+    # the same fields the C# side uses in the duplicate key, besides the account
+    return (t.date, t.amount, t.type, t.normalized_description)
+
+
+def number_occurrences(transactions: list) -> list:
+    # two equal purchases on the same day are both real, so the second one gets 2
+    # sending the same statement again gives the same numbers, that is how C# spots the duplicate
+    seen = {}
+    numbered = []
+    for t in transactions:
+        key = occurrence_key(t)
+        seen[key] = seen.get(key, 0) + 1
+        numbered.append(replace(t, occurrence=seen[key]))
+    return numbered
