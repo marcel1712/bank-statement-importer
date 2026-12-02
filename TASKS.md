@@ -405,3 +405,14 @@ pytest parser/tests/test_cli.py
 - espera um extrato real em `pdf/inter/` para calibrar com o inspector mascarado. Sem ele não há regras, para não inventar o layout
 **Pronto quando.** O sintético é reconhecido como inter v1, fica baixo nos outros detectores e o real é reconhecido sem falso positivo.
 **Como verificar.** `pytest parser/tests/score/ parser/tests/test_classify.py parser/tests/test_golden.py`
+
+### [x] T27. Dockerfile do parser
+**Objetivo.** O serviço em C# conseguir subir o modo fila pelo Docker Compose.
+**Arquivos.** criar `Dockerfile`, `.dockerignore`, `parser/tests/test_docker.py`, serviço `parser` no `docker-compose.yml`
+- Python 3.10 slim, `requirements.txt` com versões fixas, só a pasta `parser/`, usuário sem privilégios, comando `python -m parser.worker` e `RABBITMQ_URL` por variável de ambiente
+- o `.dockerignore` ignora tudo e libera só `requirements.txt` e `parser/`, e ainda barra `pdf/`, PDFs, `.txt` gerados, `.git`, `.venv` e caches
+- o serviço espera o RabbitMQ saudável, tem `restart: unless-stopped` e monta o volume `statement-uploads` em `/data/uploads` somente leitura
+- o healthcheck do RabbitMQ passou a usar `check_port_connectivity`, que só fica saudável quando a porta AMQP aceita conexão
+- `init: true` para o `docker stop` encerrar o worker na hora
+**Pronto quando.** A imagem sobe pelo compose, consome uma mensagem e não contém nenhum extrato.
+**Como verificar.** `pytest parser/tests/test_docker.py` e `docker compose up -d --build`
