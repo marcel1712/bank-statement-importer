@@ -340,11 +340,12 @@ pytest parser/tests/test_cli.py
 **Pronto quando.** `pytest` inteiro passa.
 **Como verificar.** `pytest -v`
 
-### [ ] T22. Revisão final do README
+### [x] T22. Revisão final do README
 **Objetivo.** README explica como instalar, rodar a CLI, gerar os sintéticos, rodar a calibração e os testes, e marca Itaú no checklist.
 **Arquivos.** `README.md`
 **Pronto quando.** Seguindo só o README, um venv novo roda a CLI e os testes.
 **Como verificar.** Seguir o README num clone limpo.
+- verificado em 2026-12-02 num clone limpo com Python 3.10.12. 424 testes passam, a CLI bate com o golden e o gerador não muda nenhum arquivo
 
 ---
 
