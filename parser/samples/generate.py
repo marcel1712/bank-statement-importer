@@ -62,15 +62,15 @@ def brl(value: Decimal) -> str:
     return f"{sign}{'.'.join(groups)},{cents}"
 
 
-def text_width(text: str, size: float = FONT_SIZE) -> float:
-    return pymupdf.get_text_length(text, fontname=FONT, fontsize=size)
+def text_width(text: str, size: float = FONT_SIZE, font: str = FONT) -> float:
+    return pymupdf.get_text_length(text, fontname=font, fontsize=size)
 
 
-def wrap(text: str, width: float, size: float = FONT_SIZE) -> list:
+def wrap(text: str, width: float, size: float = FONT_SIZE, font: str = FONT) -> list:
     lines, current = [], ""
     for word in text.split():
         candidate = f"{current} {word}".strip()
-        if current and text_width(candidate, size) > width:
+        if current and text_width(candidate, size, font) > width:
             lines.append(current)
             current = word
         else:
@@ -206,12 +206,29 @@ def place_trap(statement: ItauV1Statement):
     statement.days[day_index].insert(item_index, Transaction(day, *TRAP))
 
 
-def draw_right(page, right: float, y: float, text: str, size: float = FONT_SIZE):
-    page.insert_text((right - text_width(text, size), y), text, fontname=FONT, fontsize=size)
+def draw_right(page, right: float, y: float, text: str, size: float = FONT_SIZE, font: str = FONT):
+    page.insert_text((right - text_width(text, size, font), y), text, fontname=font, fontsize=size)
 
 
-def draw_left(page, x: float, y: float, text: str, size: float = FONT_SIZE):
-    page.insert_text((x, y), text, fontname=FONT, fontsize=size)
+def draw_left(page, x: float, y: float, text: str, size: float = FONT_SIZE, font: str = FONT):
+    page.insert_text((x, y), text, fontname=font, fontsize=size)
+
+
+def finish(doc, producer: str, creator: str = "", title: str = "") -> bytes:
+    # fixed dates and no new file id so the bytes never change between runs
+    doc.set_metadata({
+        "producer": producer,
+        "creator": creator,
+        "title": title,
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creationDate": "D:20261201100000Z",
+        "modDate": "",
+    })
+    data = doc.tobytes(garbage=4, deflate=True, no_new_id=True)
+    doc.close()
+    return data
 
 
 def draw_first_page_header(page, statement: ItauV1Statement):
@@ -281,20 +298,7 @@ def render_itau_v1(statement: ItauV1Statement) -> bytes:
             draw_row(page, y, row)
         if n == len(pages) - 1:
             draw_closing_block(page, rows[-1][0] + 14)
-    # fixed dates and no new file id so the bytes never change between runs
-    doc.set_metadata({
-        "producer": "openhtmltopdf.com",
-        "creator": "",
-        "title": "Lançamentos",
-        "author": "",
-        "subject": "",
-        "keywords": "",
-        "creationDate": "D:20261201100000Z",
-        "modDate": "",
-    })
-    data = doc.tobytes(garbage=4, deflate=True, no_new_id=True)
-    doc.close()
-    return data
+    return finish(doc, producer="openhtmltopdf.com", title="Lançamentos")
 
 
 def itau_v1() -> ItauV1Statement:
@@ -303,9 +307,380 @@ def itau_v1() -> ItauV1Statement:
     return statement
 
 
+# Nubank v1, only what the identification needs
+# the header moves 6 points between page 1 and the others, like in the real file
+NUBANK_V1 = {
+    "right": 538,
+    "value_right": 535,
+    "date_x": 57,
+    "type_x": 120,
+    "description_x": 260,
+    "row_pitch": 14,
+    "first_page_rows_y": 330,
+    "continuation_rows_y": 118,
+    "last_baseline": 740,
+}
+
+BOLD = "hebo"
+
+
+@dataclass(frozen=True)
+class NubankEntry:
+    kind: str
+    type: str
+    description: str
+    amount: Decimal
+
+
+@dataclass
+class NubankDay:
+    day: date
+    entries_in: list
+    entries_out: list
+
+
+NUBANK_IN = [
+    ("Transferência recebida pelo Pix", "LOJA FICTICIA KAPPA - 11.222.333/0001-44", Decimal("1250.00")),
+    ("Transferência Recebida", "DISTRIBUIDORA EXEMPLO BETA - 22.222.222/0001-22", Decimal("640.30")),
+    ("Resgate RDB", "Resgate de aplicação", Decimal("300.00")),
+]
+NUBANK_OUT = [
+    ("Transferência enviada pelo Pix", "FORNECEDOR FICTICIO DELTA - 44.444.444/0001-44", Decimal("480.00")),
+    ("Pagamento de boleto efetuado", "ENERGIA EXEMPLO S.A.", Decimal("215.75")),
+    ("Compra no débito", "MERCADO INVENTADO GAMA", Decimal("89.90")),
+]
+
+# the trap, an Itaú address written by whoever made the pix
+NUBANK_TRAP = ("Transferência enviada pelo Pix", "PIX itau.com.br/empresas", Decimal("150.00"))
+
+
+def build_nubank_v1_data() -> list:
+    days = []
+    for n, day in enumerate(list(business_days(date(2026, 11, 3), date(2026, 11, 30)))[:8]):
+        ins = [NubankEntry("in", *NUBANK_IN[(n + j) % len(NUBANK_IN)]) for j in range(1 + n % 2)]
+        outs = [NubankEntry("out", *NUBANK_OUT[(n + j) % len(NUBANK_OUT)]) for j in range(2)]
+        if n == 1:
+            # the first trap sits in the middle of page 1
+            outs.insert(1, NubankEntry("out", *NUBANK_TRAP))
+        days.append(NubankDay(day, ins, outs))
+    return days
+
+
+def nubank_rows(days: list):
+    rows = []
+    for day_index, d in enumerate(days):
+        groups = [("in", d.entries_in), ("out", d.entries_out)]
+        shown_date = False
+        for kind, entries in groups:
+            if not entries:
+                continue
+            rows.append(("group", d, kind, not shown_date))
+            shown_date = True
+            for entry_index, entry in enumerate(entries):
+                rows.append(("item", entry, (day_index, kind, entry_index)))
+    return rows
+
+
+def nubank_paginate(rows):
+    c = NUBANK_V1
+    pages, current, y = [], [], c["first_page_rows_y"]
+    for row in rows:
+        if y > c["last_baseline"]:
+            pages.append(current)
+            current, y = [], c["continuation_rows_y"]
+        current.append((y, row))
+        y += c["row_pitch"]
+    pages.append(current)
+    return pages
+
+
+def place_nubank_trap(days: list):
+    # the second trap opens page 2, inside the top 15 percent of the page
+    rows = nubank_rows(days)
+    pages = nubank_paginate(rows)
+    _, first = pages[1][0]
+    if first[0] == "item":
+        day_index, kind, entry_index = first[2]
+    else:
+        # a group header would open the page, so the trap closes the group before it
+        _, previous = pages[0][-1]
+        if previous[0] == "item":
+            day_index, kind, entry_index = previous[2]
+            entry_index += 1
+        else:
+            day_index = days.index(previous[1])
+            kind, entry_index = previous[2], 0
+    group = days[day_index].entries_in if kind == "in" else days[day_index].entries_out
+    # the type has to match the group it lands in
+    entry_type = "Transferência recebida pelo Pix" if kind == "in" else NUBANK_TRAP[0]
+    group.insert(entry_index, NubankEntry(kind, entry_type, *NUBANK_TRAP[1:]))
+
+
+def nubank_v1() -> list:
+    days = build_nubank_v1_data()
+    place_nubank_trap(days)
+    return days
+
+
+def draw_nubank_header(page, page_index: int):
+    c = NUBANK_V1
+    y = 67 if page_index == 0 else 61
+    draw_right(page, c["right"], y, "PADARIA FICTICIA DO BAIRRO LTDA", font=BOLD)
+    draw_left(page, 323, y + 12, "CNPJ", font=BOLD)
+    draw_left(page, 350, y + 12, "12.345.678/0001-90")
+    draw_left(page, 442, y + 12, "Agência", font=BOLD)
+    draw_left(page, 482, y + 12, "0001")
+    draw_left(page, 508, y + 12, "Conta", font=BOLD)
+    draw_right(page, c["right"], y + 25, "123456789-0")
+
+
+def draw_nubank_summary(page, days: list):
+    c = NUBANK_V1
+    total_in = sum((e.amount for d in days for e in d.entries_in), Decimal("0"))
+    total_out = sum((e.amount for d in days for e in d.entries_out), Decimal("0"))
+    opening = Decimal("8000.00")
+    draw_left(page, c["date_x"], 130, "01 DE NOVEMBRO DE 2026 a 30 DE NOVEMBRO DE 2026", font=BOLD)
+    draw_right(page, c["right"], 130, "VALORES EM R$", size=7)
+    lines = [
+        ("Saldo inicial", brl(opening)),
+        ("Rendimento líquido", "+ 0,00"),
+        ("Total de entradas", f"+ {brl(total_in)}"),
+        ("Total de saídas", f"- {brl(total_out)}"),
+        ("Saldo final do período", brl(opening + total_in - total_out)),
+    ]
+    for n, (label, value) in enumerate(lines):
+        y = 170 + n * 16
+        draw_left(page, c["date_x"], y, label, size=8)
+        draw_right(page, c["right"], y, value, size=8)
+    draw_left(page, c["date_x"], 300, "Movimentações", size=14, font=BOLD)
+
+
+def draw_nubank_row(page, y: float, row):
+    c = NUBANK_V1
+    if row[0] == "group":
+        _, d, kind, show_date = row
+        entries = d.entries_in if kind == "in" else d.entries_out
+        total = sum((e.amount for e in entries), Decimal("0"))
+        if show_date:
+            months = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"]
+            draw_left(page, c["date_x"], y, f"{d.day.day:02d} {months[d.day.month - 1]} {d.day.year}", font=BOLD)
+        label = "Total de entradas" if kind == "in" else "Total de saídas"
+        sign = "+" if kind == "in" else "-"
+        draw_left(page, c["type_x"], y, label, font=BOLD)
+        draw_right(page, c["value_right"], y, f"{sign} {brl(total)}", font=BOLD)
+    else:
+        entry = row[1]
+        draw_left(page, c["type_x"], y, entry.type, size=8)
+        draw_left(page, c["description_x"], y, entry.description, size=8)
+        draw_right(page, c["value_right"], y, brl(entry.amount), size=8)
+
+
+def render_nubank_v1(days: list) -> bytes:
+    doc = pymupdf.open()
+    pages = nubank_paginate(nubank_rows(days))
+    for n, rows in enumerate(pages):
+        page = doc.new_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
+        draw_nubank_header(page, n)
+        if n == 0:
+            draw_nubank_summary(page, days)
+            # in the real file the contact footer shows up only on page 1
+            draw_left(page, 57, 766, "Ouvidoria: 0800 000 0004 | ouvidoria@nubank.com.br "
+                                     "(Atendimento das 8h às 20h em dias úteis)", size=7)
+            draw_left(page, 109, 785, "Extrato gerado dia 01 de dezembro de 2026 às 10:00", size=7)
+            draw_right(page, NUBANK_V1["right"], 786, f"1 de {len(pages)}", size=8)
+        for y, row in rows:
+            draw_nubank_row(page, y, row)
+        if n == len(pages) - 1:
+            draw_left(page, 57, rows[-1][0] + 30, "O saldo líquido corresponde ao total de entradas e rendimentos "
+                                                  "em conta, menos as movimentações de saída até a data informada.", size=7)
+    return finish(doc, producer="openhtmltopdf.com")
+
+
+# Itaú v2 is the monthly statement, only enough of it for the identification
+ITAU_V2_ROWS = [
+    ("30/10", "SALDO ANTERIOR", None, None, Decimal("5000.00")),
+    ("03/11", "PIX TRANSF COMERCIO ALFA", Decimal("850.00"), None, None),
+    ("03/11", "PAG BOLETO ENERGIA EXEMPLO", None, Decimal("389.90"), None),
+    ("04/11", "TED RECEBIDA DISTRIB BETA", Decimal("2300.00"), None, None),
+    ("04/11", "SISPAG FORNECEDOR DELTA", None, Decimal("560.00"), None),
+    ("05/11", "DEB AUT AGUA SANEAMENTO", None, Decimal("142.18"), None),
+    ("05/11", "TAR PACOTE SERVICOS", None, Decimal("59.90"), None),
+    ("06/11", "PIX TRANSF JOANA FICTICIA", Decimal("120.00"), None, None),
+    ("09/11", "RENDIMENTOS APLIC AUT", Decimal("3.21"), None, None),
+    ("10/11", "PIX TRANSF TRANSPORTES", None, Decimal("980.50"), None),
+    ("11/11", "BOLETO RECEBIDO MERCADO", Decimal("412.37"), None, None),
+    ("12/11", "CARTAO DEBITO POSTO", None, Decimal("215.00"), None),
+    ("13/11", "PIX TRANSF COMERCIO ALFA", Decimal("850.00"), None, None),
+    ("16/11", "PAG BOLETO EMBALAGENS", None, Decimal("1275.40"), None),
+    ("17/11", "TED RECEBIDA DISTRIB BETA", Decimal("2300.00"), None, None),
+    ("18/11", "SISPAG FORNECEDOR DELTA", None, Decimal("560.00"), None),
+]
+
+ITAU_V2 = {
+    "date_x": 152,
+    "description_x": 210,
+    "credit_right": 398,
+    "debit_right": 458,
+    "balance_right": 551,
+    "row_pitch": 10,
+    "first_page_titles_y": 592,
+    "continuation_titles_y": 92,
+    "last_baseline": 790,
+}
+
+
+def draw_itau_v2_header(page, page_index: int, page_count: int):
+    draw_left(page, 406, 79, "extrato mensal", size=7.7, font=BOLD)
+    draw_left(page, 466, 79, f"ag 1234 cc 56789-0 nov 2026 {page_index + 1:03d}|{page_count:03d}", size=6)
+
+
+def draw_itau_v2_titles(page, y: float):
+    c = ITAU_V2
+    draw_left(page, c["date_x"], y, "data", size=7.7, font=BOLD)
+    draw_left(page, c["description_x"], y, "descrição", size=7.7, font=BOLD)
+    draw_right(page, c["credit_right"], y, "entradas R$", size=7.7, font=BOLD)
+    draw_right(page, c["debit_right"], y, "saídas R$", size=7.7, font=BOLD)
+    draw_right(page, c["balance_right"], y, "saldo R$", size=7.7, font=BOLD)
+    draw_right(page, c["credit_right"] - 4, y + 8, "(créditos)", size=7.7)
+    draw_right(page, c["debit_right"], y + 8, "(débitos)", size=7.7)
+
+
+def render_itau_v2() -> bytes:
+    c = ITAU_V2
+    doc = pymupdf.open()
+    # all rows fit on page 1 except the last ones, so page 2 also gets the header and titles
+    split = 14
+    chunks = [ITAU_V2_ROWS[:split], ITAU_V2_ROWS[split:]]
+    for n, chunk in enumerate(chunks):
+        page = doc.new_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
+        draw_itau_v2_header(page, n, len(chunks))
+        if n == 0:
+            draw_left(page, 59, 140, "Conta Corrente | Cheque Especial", size=7.7, font=BOLD)
+            draw_left(page, 148, 510, "total entradas", size=7.7)
+            draw_left(page, 210, 510, "total saídas", size=7.7)
+            draw_left(page, 56, c["first_page_titles_y"], "A = agendamento", size=6)
+            draw_left(page, 58, 830, "Extrato disponível na Internet > Conta Corrente > Extrato Mensal", size=6)
+            titles_y = c["first_page_titles_y"]
+        else:
+            titles_y = c["continuation_titles_y"]
+        draw_itau_v2_titles(page, titles_y)
+        y = titles_y + 20
+        for day, description, credit, debit, balance in chunk:
+            draw_left(page, c["date_x"], y, day, size=7.7)
+            draw_left(page, c["description_x"], y, description, size=7.7)
+            if credit is not None:
+                draw_right(page, c["credit_right"], y, brl(credit), size=7.7)
+            if debit is not None:
+                draw_right(page, c["debit_right"], y, brl(debit), size=7.7)
+            if balance is not None:
+                draw_right(page, c["balance_right"], y, brl(balance), size=7.7)
+            y += c["row_pitch"]
+        # control line printed at the bottom of every page of the real statement
+        draw_left(page, 388, 830, "000123 B123A 01/12/2026 XPTO G1234 I1234567", size=6)
+    return finish(doc, producer="PDF Export", creator="eStatements")
+
+
+def render_unknown_bank_doc():
+    # a bank that has no detector, in the style of the study sample
+    doc = pymupdf.open()
+    page = doc.new_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
+    draw_left(page, 165, 40, "Banco Exemplo S.A.", size=16, font=BOLD)
+    draw_left(page, 165, 55, "Extrato de Conta Corrente", size=10)
+    draw_left(page, 30, 120, "Agência: 0001 Conta: 12345-6", font=BOLD)
+    draw_left(page, 450, 120, "Período: 01/11/2026 a 30/11/2026", font=BOLD)
+    titles = [(35, "Data"), (90, "Histórico"), (300, "Documento")]
+    for x, title in titles:
+        draw_left(page, x, 175, title, font=BOLD)
+    draw_right(page, 440, 175, "Valor", font=BOLD)
+    draw_right(page, 520, 175, "Saldo", font=BOLD)
+    rows = [
+        ("03/11/2026", "PIX RECEBIDO CLIENTE EXEMPLO", "000101", Decimal("350.50")),
+        ("05/11/2026", "PAGAMENTO FORNECEDOR EXEMPLO", "000102", Decimal("-120.00")),
+        ("10/11/2026", "TARIFA MENSAL", "000103", Decimal("-19.90")),
+    ]
+    balance = Decimal("1000.00")
+    for n, (day, description, document, amount) in enumerate(rows):
+        y = 195 + n * 14
+        balance += amount
+        draw_left(page, 35, y, day)
+        draw_left(page, 90, y, description)
+        draw_left(page, 300, y, document)
+        draw_right(page, 440, y, brl(amount))
+        draw_right(page, 520, y, brl(balance))
+    draw_left(page, 30, 795, "Banco Exemplo S.A. | CNPJ 00.000.000/0001-00 | SAC 0800 000 0009", size=7)
+    return doc
+
+
+def render_unknown_bank() -> bytes:
+    return finish(render_unknown_bank_doc(), producer="ExemploStatementEngine 1.0")
+
+
+def render_ambiguous() -> bytes:
+    # only weak evidence. a producer shared by two banks and both names inside descriptions
+    doc = pymupdf.open()
+    page = doc.new_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
+    draw_left(page, 40, 60, "Extrato", size=12, font=BOLD)
+    rows = [
+        ("03/11/2026", "PIX RECEBIDO itau.com.br", Decimal("200.00")),
+        ("04/11/2026", "PIX ENVIADO nubank.com.br", Decimal("-80.00")),
+        ("05/11/2026", "TRANSFERENCIA itau unibanco", Decimal("-35.00")),
+        ("06/11/2026", "PAGAMENTO nubank", Decimal("-12.50")),
+    ]
+    for n, (day, description, amount) in enumerate(rows):
+        y = 300 + n * 14
+        draw_left(page, 40, y, day)
+        draw_left(page, 110, y, description)
+        draw_right(page, 520, y, brl(amount))
+    return finish(doc, producer="openhtmltopdf.com")
+
+
+def render_scanned() -> bytes:
+    # a scanned statement is just a picture of the page, there is no text layer at all
+    source = render_unknown_bank_doc()
+    pix = source[0].get_pixmap(dpi=50, colorspace=pymupdf.csGRAY)
+    image = pix.tobytes("png")
+    source.close()
+    doc = pymupdf.open()
+    page = doc.new_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
+    page.insert_image(page.rect, stream=image)
+    return finish(doc, producer="Scanner Ficticio 2.0")
+
+
+ENCRYPTED_PASSWORD = "senha-ficticia"
+
+
+def render_encrypted() -> bytes:
+    doc = render_unknown_bank_doc()
+    doc.set_metadata({"producer": "ExemploStatementEngine 1.0", "creationDate": "D:20261201100000Z"})
+    data = doc.tobytes(
+        garbage=4,
+        deflate=True,
+        encryption=pymupdf.PDF_ENCRYPT_AES_256,
+        user_pw=ENCRYPTED_PASSWORD,
+        owner_pw=ENCRYPTED_PASSWORD,
+    )
+    doc.close()
+    return data
+
+
+def render_invalid() -> bytes:
+    return b"this is not a pdf, it is a plain text file used to test invalid_pdf\n"
+
+
 SAMPLES = {
     "itau_v1.pdf": lambda: render_itau_v1(itau_v1()),
+    "itau_v2.pdf": render_itau_v2,
+    "nubank_v1.pdf": lambda: render_nubank_v1(nubank_v1()),
+    "unknown_bank.pdf": render_unknown_bank,
+    "ambiguous.pdf": render_ambiguous,
+    "scanned.pdf": render_scanned,
+    "encrypted.pdf": render_encrypted,
+    "invalid.pdf": render_invalid,
 }
+
+# encryption picks a random IV every time, so this file is only written when missing
+# otherwise every run of the generator would show a changed file in git
+WRITE_ONCE = {"encrypted.pdf"}
 
 
 def write_samples(out_dir: Path = SAMPLES_DIR) -> list:
@@ -313,6 +688,8 @@ def write_samples(out_dir: Path = SAMPLES_DIR) -> list:
     written = []
     for name, build in SAMPLES.items():
         path = out_dir / name
+        if name in WRITE_ONCE and path.exists():
+            continue
         path.write_bytes(build())
         written.append(path)
     return written

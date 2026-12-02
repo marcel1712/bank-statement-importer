@@ -114,7 +114,7 @@ python -m parser.tools.inspect_layout parser/samples/itau_v1.pdf
 pytest parser/tests/test_samples.py
 ```
 
-### [ ] T04. PDFs sintéticos de casos de borda e outros layouts
+### [x] T04. PDFs sintéticos de casos de borda e outros layouts
 **Objetivo.** Ter um PDF para cada caminho de erro e para cada detector.
 **Arquivos.** estender `parser/samples/generate.py` e `parser/tests/test_samples.py`
 - `nubank_v1.pdf` com o mesmo `producer` do Itaú v1, rodapé com `ouvidoria@nubank.com.br`, sem linha de títulos, e a armadilha `PIX itau.com.br/empresas` duas vezes, uma no meio do corpo e outra no topo de uma página de continuação
@@ -122,9 +122,9 @@ pytest parser/tests/test_samples.py
 - `unknown_bank.pdf` no estilo "Banco Exemplo S.A."
 - `ambiguous.pdf` com sinais fracos de dois bancos
 - `scanned.pdf` só com imagem, sem camada de texto
-- `encrypted.pdf` com senha
+- `encrypted.pdf` com senha. A criptografia sorteia o vetor de inicialização, então ele só é gerado quando não existe e os testes conferem as propriedades dele em vez dos bytes
 - `invalid.pdf` que não é PDF
-**Pronto quando.** Todos são gerados por script, com hash estável, e nenhum usa dado real.
+**Pronto quando.** Todos são gerados por script, com hash estável (menos o `encrypted.pdf`), e nenhum usa dado real.
 **Como verificar.** `python -m parser.samples.generate && pytest parser/tests/test_samples.py`
 
 ---
