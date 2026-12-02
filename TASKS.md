@@ -252,7 +252,7 @@ pytest parser/tests/test_samples.py
 **Pronto quando.** No `itau_v1.pdf` saem a agência, a conta e o período inventados. Um teste confirma que o nome e o CNPJ do cliente nunca aparecem no resultado.
 **Como verificar.** `pytest parser/tests/test_extract.py`
 
-### [ ] T15. Linhas de lançamentos
+### [x] T15. Linhas de lançamentos
 **Objetivo.** Montar as linhas da tabela em data, descrição e valor com a página de cada uma.
 **Arquivos.** `parser/extract.py`, `parser/tests/test_extract.py`
 - agrupar palavras por linha usando as faixas de coluna do perfil
@@ -261,6 +261,8 @@ pytest parser/tests/test_samples.py
 - juntar descrição quebrada em duas linhas
 - separar saldo inicial, saldos do dia e saldo final dos lançamentos
 - ignorar bloco de SAC e Ouvidoria e linhas fora da tabela
+- linha de descrição entre duas datas sempre vai para a mais próxima, e acima da primeira ou abaixo da última só dentro de `row_reach`. Assim descrições de três linhas também funcionam
+- no Itaú v1 real, saldo anterior mais os 58 lançamentos batem com os 20 saldos do dia, sem nenhuma diferença
 **Pronto quando.** A lista de linhas brutas do `itau_v1.pdf` bate com o que o gerador escreveu, na mesma ordem, e nenhuma Razão Social ou CNPJ/CPF inventado aparece.
 **Como verificar.** `pytest parser/tests/test_extract.py`
 
