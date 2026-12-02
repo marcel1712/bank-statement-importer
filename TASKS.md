@@ -37,7 +37,7 @@ pytest
 python -m parser.index --help
 ```
 
-### [ ] T02. Script de calibração para PDFs reais (você roda, eu não vejo o PDF)
+### [x] T02. Script de calibração para PDFs reais (você roda, eu não vejo o PDF)
 **Objetivo.** Ter um script que imprime só a estrutura de um PDF real do Itaú, para o gerador sintético e o detector imitarem o layout de verdade.
 **Arquivos.** criar `parser/tools/inspect_layout.py`
 - imprime metadados técnicos (producer, creator, formato), tamanho da página, quantidade de páginas, nomes e tamanhos de fontes
