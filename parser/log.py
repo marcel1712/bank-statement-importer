@@ -8,8 +8,9 @@ import sys
 import traceback
 from pathlib import Path
 
+# correlation_id and import_id are uuids made by the C# api, they say nothing about the statement
 ALLOWED = (
-    "level", "status", "pages", "bank", "version", "score",
+    "level", "correlation_id", "import_id", "status", "pages", "bank", "version", "score",
     "top", "runner_up", "error", "where", "elapsed_ms",
 )
 
@@ -26,7 +27,7 @@ def write(text: str):
     print(text, file=sys.stderr, flush=True)
 
 
-def summary(outcome, elapsed_ms: int) -> str:
+def summary(outcome, elapsed_ms: int, **ids) -> str:
     result = outcome.result
     bank = result["bank"] or {}
     fields = {
@@ -37,6 +38,7 @@ def summary(outcome, elapsed_ms: int) -> str:
         "version": bank.get("layoutVersion"),
         "score": bank.get("score"),
         "elapsed_ms": elapsed_ms,
+        **ids,
     }
     found = outcome.classification
     if result["status"] == "unknown_bank" and found is not None:
@@ -48,7 +50,7 @@ def summary(outcome, elapsed_ms: int) -> str:
     return line(**fields)
 
 
-def failure(exc: BaseException, elapsed_ms: int) -> str:
+def failure(exc: BaseException, elapsed_ms: int, **ids) -> str:
     # the exception message can carry the file path or text from the pdf, so only its type goes out
     # where is the last frame of our own code, enough to find the bug
     frames = [f for f in traceback.extract_tb(exc.__traceback__) if "parser" in Path(f.filename).parts]
@@ -56,4 +58,4 @@ def failure(exc: BaseException, elapsed_ms: int) -> str:
     if frames:
         last = frames[-1]
         where = f"{Path(last.filename).name}:{last.lineno}:{last.name}"
-    return line(level="error", error=type(exc).__name__, where=where, elapsed_ms=elapsed_ms)
+    return line(level="error", error=type(exc).__name__, where=where, elapsed_ms=elapsed_ms, **ids)

@@ -5,8 +5,8 @@ Parser de extratos bancários em PDF, escrito em Python.
 Ele lê um extrato, identifica o banco e a versão do layout, extrai agência, conta,
 período, saldos e lançamentos e devolve um único JSON. Quem consome esse JSON é um
 serviço em C# / .NET 10 que fica em outro repositório. Os dois conversam só pelo
-contrato em [`docs/contrato-parser.md`](docs/contrato-parser.md), hoje pela CLI e
-depois por fila RabbitMQ.
+contrato em [`docs/contrato-parser.md`](docs/contrato-parser.md), pela CLI ou por
+fila RabbitMQ.
 
 O parser não acessa banco de dados, não decide o que é duplicado e não sabe nada de
 usuários. Persistência, chave de duplicidade e auditoria ficam no C#. Tudo roda
@@ -18,7 +18,8 @@ em [`TASKS.md`](TASKS.md).
 ## Requisitos
 
 - Python 3.10
-- Dependências com versão fixa em [`requirements.txt`](requirements.txt) (PyMuPDF e pytest)
+- Dependências com versão fixa em [`requirements.txt`](requirements.txt) (PyMuPDF, pika e pytest)
+- Docker, só para o modo fila e o teste de integração
 
 ## Instalação
 
@@ -85,6 +86,30 @@ O exemplo foi encurtado. A saída completa está em
 
 Fora do `success`, as chaves `bank`, `account`, `period`, `balances` e `transactions`
 podem vir `null`, mas estão sempre presentes.
+
+## Modo fila
+
+```bash
+docker compose up -d rabbitmq
+python -m parser.worker
+```
+
+O worker consome `statement.parse` e publica em `statement.parsed`. A URL do broker vem
+de `RABBITMQ_URL` (padrão `amqp://guest:guest@localhost:5672/%2F`), e o painel do
+RabbitMQ fica em http://localhost:15672.
+
+- A mensagem de entrada é `{ "importId", "filePath", "sha256", "correlationId" }`. A de
+  saída é o mesmo envelope com o JSON do contrato em `result` e o `correlationId` também
+  nas propriedades AMQP.
+- O `ack` só acontece depois que o broker confirma a publicação da resposta. Se a
+  publicação falhar, a mensagem volta para a fila.
+- Uma mensagem que não dá para processar (JSON inválido, campo faltando, arquivo
+  inexistente ou bug) recebe `nack` sem requeue e vai para `statement.parse.dlq`.
+- Se o `sha256` da mensagem for diferente do arquivo, o resultado é publicado assim
+  mesmo e o C# compara com `result.file.sha256`.
+- A mesma mensagem pode chegar duas vezes. O parser não grava nada e é determinístico,
+  então a resposta é idêntica e quem evita duplicidade é o C#.
+- Toda linha de log tem `correlation_id` e `import_id`.
 
 ## Como funciona
 
@@ -154,6 +179,14 @@ monta o JSON na ordem do contrato.
 pytest
 ```
 
+O teste de integração do worker precisa de um RabbitMQ em `localhost:5672`. Sem ele, o
+teste é pulado.
+
+```bash
+docker compose up -d rabbitmq
+pytest -m integration -v
+```
+
 Os testes cobrem cada módulo e terminam nos golden files. Para cada PDF sintético, a
 CLI roda num subprocesso e o stdout tem que ser **igual byte a byte** ao
 `*.expected.json` ao lado do PDF. Esses arquivos são montados a partir dos dados que o
@@ -212,8 +245,10 @@ vocabulário de layout viram `*` e `***`, e linhas de lançamento mostram só o 
 ```text
 docs/contrato-parser.md     Contrato entre o parser e o serviço em C#
 TASKS.md                    Plano, decisões e estrutura dos layouts reais
+docker-compose.yml          RabbitMQ local para o worker
 parser/
   index.py                  CLI, imprime o JSON e cuida dos exit codes
+  worker.py                 Modo fila com RabbitMQ
   log.py                    Linha de log no stderr, com campos de uma lista fechada
   pipeline.py               Encadeia leitura, identificação e extração
   result.py                 Monta o JSON na ordem do contrato
@@ -272,6 +307,5 @@ pdf/                        Extratos reais (ignorado pelo Git)
 
 ## Próximos passos
 
-- Modo fila com RabbitMQ (`python -m parser.worker`), já descrito no contrato.
 - Detectores do BB e do Inter.
 - Extração do Itaú v2 (extrato mensal).
