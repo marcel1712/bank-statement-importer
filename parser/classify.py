@@ -8,12 +8,13 @@ from typing import Optional
 
 from parser import status
 from parser.features import Features
-from parser.score import base, itau, nubank
+from parser.score import base, bb, itau, nubank
 
 # the order here only breaks ties, and a tie always ends as unknown_bank anyway
 DETECTORS = (
     itau.DETECTOR,
     nubank.DETECTOR,
+    bb.DETECTOR,
 )
 
 MIN_SCORE = base.MIN_SCORE

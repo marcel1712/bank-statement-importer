@@ -60,7 +60,7 @@ def test_runner_up_is_reported(samples):
     assert result.runner_up.bank == "nubank"
     assert result.runner_up.score < base.MIN_SCORE
     assert result.score - result.runner_up.score >= classify.MIN_MARGIN
-    assert [r.bank for r in result.results] == ["itau", "nubank"]
+    assert [r.bank for r in result.results] == ["itau", "nubank", "bb"]
 
 
 def test_strong_signals_from_two_banks_is_unknown(samples):
@@ -71,7 +71,7 @@ def test_strong_signals_from_two_banks_is_unknown(samples):
         footer_text=("ouvidoria@nubank.com.br",),
     )
     result = classify.classify(mixed)
-    assert min(r.score for r in result.results) >= base.MIN_SCORE
+    assert min(r.score for r in result.results[:2]) >= base.MIN_SCORE
     assert result.status == status.UNKNOWN_BANK
 
 
