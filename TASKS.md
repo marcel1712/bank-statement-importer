@@ -7,7 +7,7 @@ Regras que valem para todas as tarefas
 - Dinheiro sempre em `Decimal`, saída em string com ponto e duas casas.
 - Nenhum conteúdo de extrato em log, print ou arquivo gerado.
 - Falha conhecida vira `status`, exceção só para bug.
-- Ninguém abre os PDFs de `pdf/`. Testes usam só PDFs sintéticos de `parser/samples/`.
+- Os PDFs de `pdf/` só são lidos pelo `parser.tools.inspect_layout`, que imprime estrutura mascarada. Nunca extrair texto bruto deles. Testes usam só PDFs sintéticos de `parser/samples/`.
 - Comentários curtos em inglês, no tom do `parser/study/script.py`.
 
 Decisões aprovadas em 2026-12-02
@@ -16,6 +16,41 @@ Decisões aprovadas em 2026-12-02
 - JSON com `indent=2`, chaves na ordem do contrato, UTF-8 sem escapar acentos, `score` com duas casas e quebra de linha no fim.
 - Python 3.10.
 - Até segunda só Itaú (completo) e Nubank (identificação). BB e Inter ficam para depois do worker.
+- Itaú v1 é a exportação "Lançamentos" do internet banking. Itaú v2 é o extrato mensal (eStatements), só identificação por enquanto.
+- Zona confiável não é só porcentagem da página. Cabeçalho confiável é o que fica acima da linha de títulos das colunas na página 1, mais as linhas repetidas na mesma posição em todas as páginas. Linha com cara de lançamento (data e valor) é sempre corpo, em qualquer posição.
+- Nome de fonte é sinal forte. `producer` é sinal fraco, porque vários bancos usam o mesmo gerador.
+- PDFs sintéticos não embutem fontes proprietárias. O peso das fontes é testado com objetos `Features` montados à mão.
+
+---
+
+## Referência. Estrutura dos layouts reais
+
+Levantada com `inspect_layout` em 2026-12-02. Só estrutura, nenhum dado de cliente.
+
+**Itaú v1, "Lançamentos"**
+- metadados `producer=openhtmltopdf.com`, `title=Lançamentos`
+- fonte `ItauDisplay-Regular` (9.0 no corpo)
+- página 1 com nome e CNPJ do cliente, depois `Agência 9999 Conta 9999999-9`
+- títulos `Data | Lançamentos | Razão Social | CNPJ/CPF | Valor (R$) | Saldo (R$)`
+- colunas aproximadas, data x0≈35, lançamento x0≈90, razão social x0≈230, CNPJ/CPF x0≈365, valor x1≈510, saldo x1≈560
+- datas `dd/mm/aaaa`, uma coluna de valor com sinal, linhas `SALDO TOTAL DISPONÍVEL DIA` com saldo
+- páginas de continuação começam direto com lançamentos, sem cabeçalho repetido
+- última página tem bloco fixo com Central, SAC, Ouvidoria e deficiente auditivo
+- as colunas Razão Social e CNPJ/CPF são de terceiros e nunca são lidas
+
+**Itaú v2, extrato mensal**
+- metadados `creator=eStatements`, `producer=PDF Export`
+- fontes `MyriadPro-*` e `POSTP_Novo_ExtCons`
+- cabeçalho repetido `extrato mensal` e `ag 9999 cc 99999-9 <mês> 9999`
+- títulos `data | descrição | entradas R$ (créditos) | saídas R$ (débitos) | saldo R$`
+- datas `dd/mm` sem ano, várias seções (conta, cheque especial, investimentos)
+
+**Nubank v1**
+- metadados `producer=openhtmltopdf.com` (o mesmo do Itaú v1)
+- fontes `Graphik-*` e `GraphikApp-*`
+- cabeçalho repetido com CNPJ, `Agência 9999 Conta 999999999-9`
+- sem linha de títulos de colunas, lançamentos agrupados por dia
+- rodapé da página 1 com `ouvidoria@nubank.com.br` e `Extrato gerado dia ...`
 
 ---
 
@@ -37,44 +72,53 @@ pytest
 python -m parser.index --help
 ```
 
-### [x] T02. Script de calibração para PDFs reais (você roda, eu não vejo o PDF)
-**Objetivo.** Ter um script que imprime só a estrutura de um PDF real do Itaú, para o gerador sintético e o detector imitarem o layout de verdade.
+### [x] T02. Script de calibração para PDFs reais
+**Objetivo.** Ter um script que imprime só a estrutura de um PDF real, para o gerador sintético e os detectores imitarem o layout de verdade.
 **Arquivos.** criar `parser/tools/inspect_layout.py`
 - imprime metadados técnicos (producer, creator, formato), tamanho da página, quantidade de páginas, nomes e tamanhos de fontes
 - imprime coordenadas dos blocos por zona (cabeçalho 15%, corpo, rodapé 10%) e quais blocos se repetem em todas as páginas
-- imprime texto só de cabeçalho, rodapé e linha de títulos de colunas, com todo dígito trocado por `9` e palavras desconhecidas mascaradas, para você revisar antes de me mandar
+- imprime texto só de cabeçalho, rodapé e linha de títulos de colunas, com todo dígito trocado por `9` e palavras desconhecidas mascaradas
 - nunca imprime texto do corpo, valores, nomes ou números de conta
 **Pronto quando.** Rodando no `parser/samples/exstatement.pdf` a saída não tem nenhum dígito real nem texto do corpo. Teste automático confere isso num PDF sintético.
 **Como verificar.**
 ```bash
 python -m parser.tools.inspect_layout parser/samples/exstatement.pdf
-# depois, na sua máquina
-python -m parser.tools.inspect_layout pdf/itau/<arquivo>.pdf > /tmp/itau_layout.out
 ```
-Você revisa o `/tmp/itau_layout.out` e cola aqui só o que estiver ok.
 
-### [ ] T03. Gerador do PDF sintético Itaú v1
-**Objetivo.** Criar um PDF fictício e determinístico que imita a estrutura do Itaú v1 calibrada na T02.
-**Arquivos.** criar `parser/samples/generate.py` e o PDF gerado `parser/samples/itau_v1.pdf`
-- 2 ou 3 páginas, cabeçalho e rodapé repetidos, títulos de colunas, agência e conta inventadas
-- saldo inicial e saldo final
-- dois lançamentos idênticos no mesmo dia (para testar `occurrence`)
-- uma descrição com nome de outro banco (ex. `PIX nubank.com.br`)
-- descrição quebrada em duas linhas
-- metadados e datas fixos para o arquivo sair igual byte a byte
-**Pronto quando.** Rodar o gerador duas vezes produz o mesmo SHA-256.
+### [ ] T02b. Máscara de letras soltas no inspector
+**Objetivo.** Parar de vazar iniciais de nomes (como `M. O. D. J.`), que hoje passam porque letra solta não é mascarada.
+**Arquivos.** `parser/tools/inspect_layout.py`, `parser/tests/test_inspect_layout.py`
+- letra solta vira `*`, com exceção de padrões fixos como `S.A.` e `R$`
+- cabeçalho e rodapé também passam a mascarar linhas com cara de lançamento (data e valor), que só mostram o formato
+**Pronto quando.** Teste com um nome em iniciais inventadas não encontra as iniciais na saída, e `S.A.` continua aparecendo.
+**Como verificar.** `pytest parser/tests/test_inspect_layout.py`
+
+### [ ] T03. Gerador do PDF sintético Itaú v1 ("Lançamentos")
+**Objetivo.** Criar um PDF fictício e determinístico com a estrutura do Itaú v1 descrita na referência acima.
+**Arquivos.** criar `parser/samples/__init__.py`, `parser/samples/generate.py`, o PDF gerado `parser/samples/itau_v1.pdf` e `parser/tests/test_samples.py`
+- metadados `producer=openhtmltopdf.com` e `title=Lançamentos`, sem datas de criação para o hash ficar estável
+- página 1 com empresa e CNPJ inventados, `Agência 9999 Conta 9999999-9` inventados e a linha de títulos das colunas
+- 3 páginas, continuação começando direto com lançamentos, bloco de SAC e Ouvidoria só no fim
+- colunas nas posições aproximadas da referência, valor com sinal alinhado à direita
+- saldo anterior, linhas `SALDO TOTAL DISPONÍVEL DIA` e saldo final batendo com os lançamentos
+- colunas Razão Social e CNPJ/CPF preenchidas com dados inventados, para provar depois que nunca são lidas
+- dois lançamentos idênticos no mesmo dia, para testar `occurrence`
+- uma descrição com nome de outro banco (`PIX nubank.com.br`) logo no topo de uma página de continuação
+- uma descrição quebrada em duas linhas
+**Pronto quando.** Rodar o gerador duas vezes produz o mesmo SHA-256, e o `inspect_layout` no sintético mostra os mesmos títulos de colunas e o mesmo formato de conta da referência.
 **Como verificar.**
 ```bash
 python -m parser.samples.generate && sha256sum parser/samples/*.pdf
 python -m parser.samples.generate && sha256sum parser/samples/*.pdf
+python -m parser.tools.inspect_layout parser/samples/itau_v1.pdf
 pytest parser/tests/test_samples.py
 ```
 
-### [ ] T04. PDFs sintéticos de casos de borda e outros bancos
+### [ ] T04. PDFs sintéticos de casos de borda e outros layouts
 **Objetivo.** Ter um PDF para cada caminho de erro e para cada detector.
-**Arquivos.** estender `parser/samples/generate.py`
-- `nubank_v1.pdf` com a descrição `PIX itau.com.br/empresas` no corpo (a armadilha)
-- `itau_v2.pdf` (só o suficiente para a identificação)
+**Arquivos.** estender `parser/samples/generate.py` e `parser/tests/test_samples.py`
+- `nubank_v1.pdf` com o mesmo `producer` do Itaú v1, rodapé com `ouvidoria@nubank.com.br`, sem linha de títulos, e a armadilha `PIX itau.com.br/empresas` duas vezes, uma no meio do corpo e outra no topo de uma página de continuação
+- `itau_v2.pdf` no estilo extrato mensal, só o suficiente para a identificação
 - `unknown_bank.pdf` no estilo "Banco Exemplo S.A."
 - `ambiguous.pdf` com sinais fracos de dois bancos
 - `scanned.pdf` só com imagem, sem camada de texto
@@ -95,29 +139,33 @@ pytest parser/tests/test_samples.py
 **Pronto quando.** Cada PDF de borda da T04 gera o status certo.
 **Como verificar.** `pytest parser/tests/test_reader.py`
 
-### [ ] T06. Zonas, blocos repetidos e metadados
-**Objetivo.** Trazer as ideias do `study/script.py` para código limpo, sem estado global.
+### [ ] T06. Linhas, zonas confiáveis e metadados
+**Objetivo.** Trazer as ideias do `study/script.py` para código limpo, sem estado global, com a regra de zona confiável das decisões.
 **Arquivos.** `parser/reader.py`, `parser/tests/test_reader.py`
-- separação em cabeçalho, corpo e rodapé por porcentagem configurável
-- blocos repetidos na mesma posição em todas as páginas
+- linhas com bbox, fonte e tamanho, juntando as que estão na mesma altura (como o `merge_rows` do inspector)
+- linhas repetidas na mesma posição em todas as páginas
+- cabeçalho confiável acima da linha de títulos da página 1, ou acima do primeiro lançamento quando não há títulos
+- linha com cara de lançamento vai para o corpo em qualquer posição
+- porcentagem da página fica só como limite máximo do cabeçalho e do rodapé
 - metadados técnicos, fontes e tamanho da página
-**Pronto quando.** No `itau_v1.pdf` o cabeçalho e o rodapé saem nas zonas certas e aparecem como repetidos.
+**Pronto quando.** No `itau_v1.pdf` o topo das páginas de continuação cai no corpo, e no `nubank_v1.pdf` o cabeçalho repetido e o rodapé saem como confiáveis.
 **Como verificar.** `pytest parser/tests/test_reader.py`
 
 ### [ ] T07. Padrões de texto
 **Objetivo.** Regex de agência e conta, período, datas e valores em formato brasileiro.
 **Arquivos.** `parser/patterns.py`, `parser/tests/test_patterns.py`
-- só verificar o formato da linha de agência e conta (fase 1) e extrair os números (fase 2)
+- formatos de conta dos layouts da referência (`Agência 9999 Conta 9999999-9`, `ag 9999 cc 99999-9`, `Agência 9999 Conta 999999999-9`), só verificando na fase 1 e extraindo na fase 2
 - `1.250,50` e `-1.250,50` viram `Decimal`, nunca float
 - datas `03/11/2026` e `03/11` com o ano vindo do período
+- detector de linha com cara de lançamento, usado pela T06
 **Pronto quando.** Testes cobrem formatos válidos, inválidos e o sinal negativo.
 **Como verificar.** `pytest parser/tests/test_patterns.py`
 
 ### [ ] T08. Features da fase 1
 **Objetivo.** Montar o objeto `Features`, com as evidências separadas por zona, para os detectores usarem.
 **Arquivos.** `parser/features.py`, `parser/tests/test_features.py`
-- metadados, fontes, tamanho da página
-- texto de cabeçalho e rodapé, texto repetido
+- metadados, nomes de fontes, tamanho da página
+- texto do cabeçalho confiável, do rodapé e das linhas repetidas
 - títulos das colunas na ordem
 - formato de agência e conta como verdadeiro ou falso, sem guardar os números
 - texto do corpo só em memória, marcado como evidência fraca
@@ -128,34 +176,35 @@ pytest parser/tests/test_samples.py
 
 ## Bloco C. Identificação de banco e versão
 
-### [ ] T09. Base dos detectores e pesos por zona
-**Objetivo.** Definir o resultado de um detector e os pesos de cada zona num lugar só.
+### [ ] T09. Base dos detectores e pesos
+**Objetivo.** Definir o resultado de um detector e os pesos de cada tipo de evidência num lugar só.
 **Arquivos.** `parser/score/base.py`, `parser/tests/score/test_base.py`
 - `DetectorResult` com banco, versão, pontuação de 0 a 1 e as regras que casaram
-- pesos fixos por zona (metadados e cabeçalho valem muito, corpo vale quase nada)
-**Pronto quando.** Texto no corpo sozinho nunca passa do limite mínimo de pontuação.
+- pesos fixos. Fonte, títulos de colunas, cabeçalho confiável e rodapé valem muito. Formato de conta vale médio. `producer` vale pouco. Corpo vale quase nada
+**Pronto quando.** Texto no corpo sozinho nunca passa do limite mínimo de pontuação, e `producer` sozinho também não.
 **Como verificar.** `pytest parser/tests/score/test_base.py`
 
 ### [ ] T10. Detector Itaú v1 e v2
-**Objetivo.** Árvore determinística do Itaú, primeiro metadados, depois cabeçalho e rodapé, depois títulos das colunas.
+**Objetivo.** Árvore determinística do Itaú com os sinais da referência, primeiro metadados e fontes, depois cabeçalho e rodapé, depois títulos das colunas.
 **Arquivos.** `parser/score/itau/__init__.py`, `v1.py`, `v2.py`, `parser/tests/score/test_itau.py`
-**Pronto quando.** `itau_v1.pdf` dá itaú v1, `itau_v2.pdf` dá itaú v2, Nubank e unknown dão pontuação baixa.
+**Pronto quando.** `itau_v1.pdf` dá itaú v1, `itau_v2.pdf` dá itaú v2, Nubank e unknown dão pontuação baixa. `Features` montado à mão com a fonte `ItauDisplay-Regular` sobe a pontuação do v1.
 **Como verificar.** `pytest parser/tests/score/test_itau.py`
 
 ### [ ] T11. Detector Nubank (só identificação)
 **Objetivo.** Reconhecer o Nubank v1, que é o que o teste da armadilha do PIX precisa.
 **Arquivos.** `parser/score/nubank/__init__.py`, `parser/score/nubank/v1.py`, `parser/tests/score/test_nubank.py`
-**Pronto quando.** `nubank_v1.pdf` é reconhecido como nubank v1 e fica baixo no detector do Itaú, e o Itaú fica baixo no detector do Nubank.
+**Pronto quando.** `nubank_v1.pdf` é reconhecido como nubank v1 e fica baixo no detector do Itaú, e o Itaú fica baixo no detector do Nubank, mesmo com o `producer` igual. `Features` montado à mão com fontes `Graphik` sobe a pontuação do Nubank.
 **Como verificar.** `pytest parser/tests/score/`
 
-### [ ] T12. Classificador e a armadilha do nome no corpo
+### [ ] T12. Classificador e a armadilha do nome do banco
 **Objetivo.** Rodar todos os detectores e escolher o vencedor só se a margem para o segundo for clara.
 **Arquivos.** `parser/classify.py`, `parser/tests/test_classify.py`
 - `unknown_bank` se ninguém passar do mínimo ou a margem for pequena
 - `unsupported_version` se o banco for reconhecido mas nenhuma versão casar
 - ordem estável no empate
 **Pronto quando.** Passam os testes
-- `nubank_v1.pdf` com `PIX itau.com.br/empresas` é classificado como nubank
+- `nubank_v1.pdf` com `PIX itau.com.br/empresas` no corpo e no topo de uma página de continuação é classificado como nubank
+- `itau_v1.pdf` com `PIX nubank.com.br` é classificado como itaú v1
 - `ambiguous.pdf` e `unknown_bank.pdf` dão `unknown_bank`
 - todos os outros sintéticos dão o banco e a versão certos
 **Como verificar.** `pytest parser/tests/test_classify.py -v`
@@ -167,16 +216,18 @@ pytest parser/tests/test_samples.py
 ### [ ] T13. Perfil do layout Itaú v1
 **Objetivo.** Descrever em dados quais regiões podem ser lidas e onde ficam as colunas.
 **Arquivos.** criar `parser/profiles/__init__.py` (busca por banco e versão), `parser/profiles/base.py`, `parser/profiles/itau_v1.py`, `parser/tests/test_profiles.py`
-- regiões de agência e conta, de período e da tabela
-- faixas de x das colunas de data, descrição e valor
-- como reconhecer saldo inicial, saldo final e linhas para ignorar
+- região da linha de agência e conta na página 1
+- faixas de x das colunas data, lançamento, valor e saldo. Razão Social e CNPJ/CPF ficam fora de qualquer região
+- rótulos de saldo inicial, de `SALDO TOTAL DISPONÍVEL DIA` e do saldo final, e linhas para ignorar
+- se o rótulo do saldo inicial não estiver claro, rodar o inspector com `--allow` no PDF real e confirmar com o Marcel
 **Pronto quando.** `get_profile("itau", "v1")` devolve o perfil e banco sem perfil devolve `None`.
 **Como verificar.** `pytest parser/tests/test_profiles.py`
 
 ### [ ] T14. Conta e período
 **Objetivo.** Ler agência, conta e período só pelas regiões (`clip`) do perfil.
 **Arquivos.** criar `parser/extract.py`, `parser/tests/test_extract.py`
-**Pronto quando.** No `itau_v1.pdf` saem a agência, a conta e o período inventados. Um teste confirma que o nome do titular nunca aparece no resultado.
+- período tirado da primeira e da última data dos lançamentos quando o layout não imprime o período
+**Pronto quando.** No `itau_v1.pdf` saem a agência, a conta e o período inventados. Um teste confirma que o nome e o CNPJ do cliente nunca aparecem no resultado.
 **Como verificar.** `pytest parser/tests/test_extract.py`
 
 ### [ ] T15. Linhas de lançamentos
@@ -184,16 +235,16 @@ pytest parser/tests/test_samples.py
 **Arquivos.** `parser/extract.py`, `parser/tests/test_extract.py`
 - agrupar palavras por linha usando as faixas de coluna do perfil
 - juntar descrição quebrada em duas linhas
-- separar saldo inicial e final dos lançamentos
-- ignorar cabeçalho, rodapé e linhas fora da tabela
-**Pronto quando.** A lista de linhas brutas do `itau_v1.pdf` bate com o que o gerador escreveu, na mesma ordem.
+- separar saldo inicial, saldos do dia e saldo final dos lançamentos
+- ignorar bloco de SAC e Ouvidoria e linhas fora da tabela
+**Pronto quando.** A lista de linhas brutas do `itau_v1.pdf` bate com o que o gerador escreveu, na mesma ordem, e nenhuma Razão Social ou CNPJ/CPF inventado aparece.
 **Como verificar.** `pytest parser/tests/test_extract.py`
 
 ### [ ] T16. Normalização
 **Objetivo.** Converter as linhas brutas nos campos do contrato.
 **Arquivos.** criar `parser/normalize.py`, `parser/tests/test_normalize.py`
-- `amount` positivo em string com duas casas, `type` credit ou debit
-- data ISO, com o ano tirado do período quando a linha só tem dia e mês
+- `amount` positivo em string com duas casas, `type` credit ou debit pelo sinal
+- data ISO, com o ano tirado do período quando a linha só tem dia e mês (necessário no Itaú v2 depois)
 - `normalizedDescription` em maiúsculas, sem acento, com espaços colapsados
 - `account` só com dígitos e o hífen
 **Pronto quando.** Testes unitários cobrem acento, espaços, sinal, virada de ano (dezembro e janeiro).
@@ -243,10 +294,10 @@ pytest parser/tests/test_cli.py
 **Arquivos.** criar `parser/samples/itau_v1.expected.json` e os `.expected.json` dos casos de erro, `parser/tests/test_golden.py`
 - `itau_v1.pdf` gera exatamente o `expected.json`, byte a byte
 - rodar duas vezes gera a mesma saída
-- `nubank_v1.pdf` gera `unsupported_version` com `bank.code` e `bank.layoutVersion` preenchidos
+- `nubank_v1.pdf` e `itau_v2.pdf` geram `unsupported_version` com `bank.code` e `bank.layoutVersion` preenchidos
 - `unknown_bank.pdf` gera `bank` null e o stderr mostra código e score do primeiro e do segundo colocados
-- `unknown_bank.pdf`, `scanned.pdf`, `encrypted.pdf` e `invalid.pdf` geram o status certo
-- nenhuma descrição, valor, agência ou conta do sintético aparece no stderr
+- `scanned.pdf`, `encrypted.pdf` e `invalid.pdf` geram o status certo
+- nenhuma descrição, valor, agência, conta, Razão Social ou CNPJ/CPF do sintético aparece no stderr
 **Pronto quando.** `pytest` inteiro passa.
 **Como verificar.** `pytest -v`
 
@@ -272,5 +323,12 @@ pytest parser/tests/test_cli.py
 ### [ ] T24. Detectores BB e Inter (só identificação)
 **Objetivo.** Reconhecer Banco do Brasil e Inter, mesmo sem extração.
 **Arquivos.** `parser/samples/generate.py` (`bb_v1.pdf` e `inter_v1.pdf`), `parser/score/bb/` (`v1.py`), `parser/score/inter/` (`v1.py`), testes em `parser/tests/score/`
+- o BB tem três layouts reais (impressão do Chrome, iText e PDFium), rodar o inspector de novo antes de começar
 **Pronto quando.** Cada PDF sintético é reconhecido pelo próprio detector, fica baixo nos outros, e o classificador devolve `unsupported_version` para eles.
 **Como verificar.** `pytest parser/tests/score/ parser/tests/test_classify.py`
+
+### [ ] T25. Extração do Itaú v2 (extrato mensal)
+**Objetivo.** Perfil e extração do extrato mensal, com entradas e saídas em colunas separadas e datas sem ano.
+**Arquivos.** `parser/profiles/itau_v2.py`, `parser/samples/generate.py`, testes e golden file do v2
+**Pronto quando.** `itau_v2.pdf` gera `success` com o JSON esperado.
+**Como verificar.** `pytest -v`
