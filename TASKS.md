@@ -211,12 +211,14 @@ pytest parser/tests/test_samples.py
 **Pronto quando.** `nubank_v1.pdf` é reconhecido como nubank v1 e fica baixo no detector do Itaú, e o Itaú fica baixo no detector do Nubank, mesmo com o `producer` igual. `Features` montado à mão com fontes `Graphik` sobe a pontuação do Nubank.
 **Como verificar.** `pytest parser/tests/score/`
 
-### [ ] T12. Classificador e a armadilha do nome do banco
+### [x] T12. Classificador e a armadilha do nome do banco
 **Objetivo.** Rodar todos os detectores e escolher o vencedor só se a margem para o segundo for clara.
 **Arquivos.** `parser/classify.py`, `parser/tests/test_classify.py`
 - `unknown_bank` se ninguém passar do mínimo ou a margem for pequena
 - `unsupported_version` se o banco for reconhecido mas nenhuma versão casar
 - ordem estável no empate
+- mínimo 0,50 e margem mínima de 0,25 para o segundo colocado
+- nos PDFs reais os dois Itaú e o Nubank saíram certos e os outros 10 deram `unknown_bank`
 **Pronto quando.** Passam os testes
 - `nubank_v1.pdf` com `PIX itau.com.br/empresas` no corpo e no topo de uma página de continuação é classificado como nubank
 - `itau_v1.pdf` com `PIX nubank.com.br` é classificado como itaú v1
