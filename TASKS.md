@@ -142,7 +142,7 @@ pytest parser/tests/test_samples.py
 **Pronto quando.** Cada PDF de borda da T04 gera o status certo.
 **Como verificar.** `pytest parser/tests/test_reader.py`
 
-### [ ] T06. Linhas, zonas confiáveis e metadados
+### [x] T06. Linhas, zonas confiáveis e metadados
 **Objetivo.** Trazer as ideias do `study/script.py` para código limpo, sem estado global, com a regra de zona confiável das decisões.
 **Arquivos.** `parser/reader.py`, `parser/tests/test_reader.py`
 - linhas com bbox, fonte e tamanho, juntando as que estão na mesma altura (como o `merge_rows` do inspector)
@@ -151,6 +151,7 @@ pytest parser/tests/test_samples.py
 - linha com cara de lançamento vai para o corpo em qualquer posição
 - porcentagem da página fica só como limite máximo do cabeçalho e do rodapé
 - metadados técnicos, fontes e tamanho da página
+- `has_date`, `has_money` e `is_column_title` foram adiantados no `parser/patterns.py` porque esta tarefa depende deles
 **Pronto quando.** No `itau_v1.pdf` o topo das páginas de continuação cai no corpo, e no `nubank_v1.pdf` o cabeçalho repetido e o rodapé saem como confiáveis.
 **Como verificar.** `pytest parser/tests/test_reader.py`
 
