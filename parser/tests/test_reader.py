@@ -13,7 +13,7 @@ def sample(name):
 
 @pytest.mark.parametrize("name, pages", [
     ("itau_v1.pdf", 3),
-    ("itau_v2.pdf", 2),
+    ("itau_v2.pdf", 3),
     ("nubank_v1.pdf", 2),
     ("unknown_bank.pdf", 1),
     ("ambiguous.pdf", 1),
@@ -152,10 +152,11 @@ def test_nubank_closing_note_is_not_a_title_row(layouts):
 def test_itau_v2_template_lines(layouts):
     layout = layouts["itau_v2"]
     header = texts(layout.zone(reader.HEADER))
-    assert header.count("extrato mensal") == 2
+    pages = len(layout.page_sizes)
+    assert header.count("extrato mensal") == pages
     footer = layout.zone(reader.FOOTER)
     control = [line for line in footer if line.text.startswith("000123")]
-    assert len(control) == 2 and all(line.repeated for line in control)
+    assert len(control) == pages and all(line.repeated for line in control)
     # this one is only on page 1, and the repeated control line next to it has a date
     assert any(text.startswith("Extrato disponível") for text in texts(footer))
 

@@ -42,10 +42,24 @@ class Column:
 DATE = "date"
 DESCRIPTION = "description"
 VALUE = "value"
+CREDIT = "credit"
+DEBIT = "debit"
 BALANCE = "balance"
 
 # how the sign of a transaction is printed
+# one column with the sign, or entradas and saídas in their own columns
 SIGNED_VALUE = "signed_value"
+SPLIT_COLUMNS = "split_columns"
+
+# what starts a row of the table
+# a date cell, when every row has its date, or any money cell, when only the first row of a day has it
+ANCHOR_DATE = "date"
+ANCHOR_MONEY = "money"
+
+# where the statement period comes from
+# a printed period line, or the month and year of a monthly statement header
+PERIOD_PRINTED = "printed"
+PERIOD_MONTH = "month"
 
 
 @dataclass(frozen=True)
@@ -73,6 +87,19 @@ class Profile:
     row_reach: float
     # a row only starts where a date cell starts this far left, and it needs a value or balance
     date_x0_max: float
+    # the fields below change the approach between layouts, the defaults are the Itaú v1 way
+    row_anchor: str = ANCHOR_DATE
+    # rows without a date take the date of the row above
+    inherit_date: bool = False
+    period_style: str = PERIOD_PRINTED
+    # balances of an automatic investment printed inside the table, they are not the account balance
+    investment_labels: tuple = ()
+    # the table ends at this label, what comes after is another section of the statement
+    stop_labels: tuple = ()
+    # long descriptions wrap over several lines between two rows, so a line between rows always
+    # belongs to the table. With single line descriptions only close lines count, and a section
+    # title between two rows stays out
+    wrap_between_rows: bool = True
 
     def column(self, name: str) -> Column:
         return next(c for c in self.columns if c.name == name)

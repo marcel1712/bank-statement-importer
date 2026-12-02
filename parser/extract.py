@@ -9,7 +9,9 @@ from typing import Optional
 import pymupdf
 
 from parser import patterns
-from parser.profiles.base import BALANCE, DATE, DESCRIPTION, VALUE, Profile
+from parser.profiles.base import (
+    ANCHOR_DATE, BALANCE, CREDIT, DATE, DEBIT, DESCRIPTION, PERIOD_MONTH, SIGNED_VALUE, VALUE, Profile,
+)
 
 
 @dataclass(frozen=True)
@@ -33,7 +35,10 @@ def extract_account(doc: pymupdf.Document, profile: Profile) -> Optional[Account
 
 def extract_period(doc: pymupdf.Document, profile: Profile, transaction_dates=()) -> Optional[tuple]:
     if profile.period_region is not None:
-        period = patterns.find_period(read_region(doc[0], profile.period_region))
+        text = read_region(doc[0], profile.period_region)
+        # a monthly statement prints only month and year, the period is the whole month
+        find = patterns.find_month_period if profile.period_style == PERIOD_MONTH else patterns.find_period
+        period = find(text)
         if period is not None:
             return period
     # only when the layout prints no period, the first and last transaction give it
@@ -51,6 +56,8 @@ DAY_BALANCE = "day_balance"
 CLOSING = "closing"
 # a row with a balance and a label the profile does not know, kept apart so nothing is guessed
 OTHER = "other"
+# balance of an automatic investment printed inside the table, not the account balance
+INVESTMENT = "investment_balance"
 
 # cells on the same printed line are this close in height
 SAME_LINE = 4
@@ -100,6 +107,8 @@ def money_on_line(cells: list, center: float) -> Optional[str]:
 
 def row_kind(description: str, value: Optional[str], profile: Profile) -> str:
     label = patterns.fold(description).strip()
+    if label in profile.investment_labels:
+        return INVESTMENT
     if label in profile.opening_labels:
         return OPENING
     if label in profile.day_balance_labels:
@@ -109,45 +118,103 @@ def row_kind(description: str, value: Optional[str], profile: Profile) -> str:
     return TRANSACTION if value is not None else OTHER
 
 
-def page_rows(page: pymupdf.Page, profile: Profile) -> list:
-    dates = column_cells(page, profile, DATE)
-    descriptions = column_cells(page, profile, DESCRIPTION)
-    values = column_cells(page, profile, VALUE)
-    balances = column_cells(page, profile, BALANCE)
+@dataclass
+class TableState:
+    # carried from page to page, a day can start on one page and go on in the next
+    last_date: Optional[str] = None
+    stopped: bool = False
 
+
+def date_on_line(dates: list, center: float, profile: Profile) -> Optional[Cell]:
+    # a date further right, like Atualizado em under the table, is not a date cell
+    for cell in near(dates, center, SAME_LINE):
+        if cell.x0 < profile.date_x0_max and patterns.DATE_RE.fullmatch(cell.text):
+            return cell
+    return None
+
+
+def find_anchors(cols: dict, money_names: list, profile: Profile) -> list:
+    # each anchor is the center of a row and the date cell on it, when there is one
+    if profile.row_anchor == ANCHOR_DATE:
+        anchors = []
+        for cell in cols[DATE]:
+            if cell.x0 >= profile.date_x0_max or not patterns.DATE_RE.fullmatch(cell.text):
+                continue
+            # the date only starts a row when the same line has money
+            if any(money_on_line(cols[name], cell.center) for name in money_names):
+                anchors.append((cell.center, cell))
+        return anchors
+
+    # rows without a date still have money, so every money line is a row
+    # cells of one printed line sit a point or two apart, so close centers become one row
+    centers = sorted(c.center for name in money_names for c in cols[name] if patterns.has_money(c.text))
+    groups = []
+    for center in centers:
+        if groups and center - groups[-1][-1] <= SAME_LINE:
+            groups[-1].append(center)
+        else:
+            groups.append([center])
     anchors = []
-    for cell in dates:
-        # a row starts at a date cell on the left edge with money on the same line
-        # a date further right, like Atualizado em under the table, is not a row
-        if cell.x0 >= profile.date_x0_max or not patterns.DATE_RE.fullmatch(cell.text):
-            continue
-        value = money_on_line(values, cell.center)
-        balance = money_on_line(balances, cell.center)
-        if value is None and balance is None:
-            continue
-        anchors.append((cell, value, balance))
+    for group in groups:
+        center = sum(group) / len(group)
+        anchors.append((center, date_on_line(cols[DATE], center, profile)))
+    return anchors
+
+
+def signed_value(cols: dict, center: float, profile: Profile) -> Optional[str]:
+    if profile.amount_style == SIGNED_VALUE:
+        return money_on_line(cols[VALUE], center)
+    credit = money_on_line(cols[CREDIT], center)
+    debit = money_on_line(cols[DEBIT], center)
+    if credit and debit:
+        # one row with both is something we do not understand, so it is not a transaction
+        return None
+    if debit:
+        # saídas are printed without a sign, the column says it is money going out
+        return "-" + debit.strip().lstrip("-").strip()
+    return credit
+
+
+def page_rows(page: pymupdf.Page, profile: Profile, state: Optional[TableState] = None) -> list:
+    state = state if state is not None else TableState()
+    if state.stopped:
+        return []
+    cols = {c.name: column_cells(page, profile, c.name) for c in profile.columns}
+    money_names = [name for name in (VALUE, CREDIT, DEBIT, BALANCE) if name in cols]
+    anchors = find_anchors(cols, money_names, profile)
 
     # every description line goes to the closest row, long descriptions sit above and below the date
     # between two rows the line always belongs to the table, above the first row or below
     # the last one it only counts when it is close, so the text under the table is left out
-    texts = {id(a[0]): [] for a in anchors}
+    texts = [[] for _ in anchors]
     if anchors:
-        first = anchors[0][0].center
-        last = anchors[-1][0].center
-        for line in descriptions:
-            closest = min(anchors, key=lambda a: (abs(a[0].center - line.center), a[0].center))
-            inside = first <= line.center <= last
-            if inside or abs(closest[0].center - line.center) <= profile.row_reach:
-                texts[id(closest[0])].append(line)
+        first, last = anchors[0][0], anchors[-1][0]
+        for line in cols[DESCRIPTION]:
+            index = min(range(len(anchors)), key=lambda i: (abs(anchors[i][0] - line.center), anchors[i][0]))
+            inside = profile.wrap_between_rows and first <= line.center <= last
+            if inside or abs(anchors[index][0] - line.center) <= profile.row_reach:
+                texts[index].append(line)
 
     rows = []
-    for cell, value, balance in anchors:
-        lines = sorted(texts[id(cell)], key=lambda l: (l.center, l.x0))
-        description = " ".join(l.text for l in lines)
+    for (center, date_cell), lines in zip(anchors, texts):
+        date = date_cell.text if date_cell else (state.last_date if profile.inherit_date else None)
+        if date is None:
+            continue
+        state.last_date = date
+        value = signed_value(cols, center, profile)
+        balance = money_on_line(cols[BALANCE], center) if BALANCE in cols else None
+        if value is None and balance is None:
+            continue
+        description = " ".join(l.text for l in sorted(lines, key=lambda l: (l.center, l.x0)))
+        label = patterns.fold(description).strip()
+        if any(label.startswith(stop) for stop in profile.stop_labels):
+            # the rest of the statement is another section, like earnings or overdraft
+            state.stopped = True
+            break
         rows.append(RawRow(
             page=page.number + 1,
             kind=row_kind(description, value, profile),
-            date=cell.text,
+            date=date,
             description=description,
             value=value,
             balance=balance,
@@ -157,7 +224,8 @@ def page_rows(page: pymupdf.Page, profile: Profile) -> list:
 
 def extract_rows(doc: pymupdf.Document, profile: Profile) -> list:
     # the order of the rows is the order they show up in the pdf, that becomes the index
+    state = TableState()
     rows = []
     for page in doc:
-        rows.extend(page_rows(page, profile))
+        rows.extend(page_rows(page, profile, state))
     return rows

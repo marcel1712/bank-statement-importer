@@ -3,6 +3,7 @@
 Dates, money, column titles, agency and account lines and the statement period.
 Money is always parsed into Decimal, never float.
 """
+import calendar
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -184,3 +185,17 @@ def account_shape(text: str) -> Optional[str]:
     # phase 1 only needs to know the format, the numbers are dropped right here
     match = find_account(text)
     return match.shape if match else None
+
+
+# month of a monthly statement, like "nov 2026" in the Itaú header
+
+MONTH_YEAR_RE = re.compile(rf"\b({MONTHS})\s+(\d{{4}})\b", re.IGNORECASE)
+
+
+def find_month_period(text: str) -> Optional[tuple]:
+    # a monthly statement covers the whole month printed in its header
+    match = MONTH_YEAR_RE.search(fold(text))
+    if match is None:
+        return None
+    year, month = int(match[2]), MONTH_NUMBERS[match[1].upper()]
+    return date(year, month, 1), date(year, month, calendar.monthrange(year, month)[1])

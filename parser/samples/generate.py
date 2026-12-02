@@ -12,6 +12,7 @@ import sys
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import Optional
 from pathlib import Path
 
 import pymupdf
@@ -517,87 +518,206 @@ def render_nubank_v1(days: list) -> bytes:
     return finish(doc, producer="openhtmltopdf.com")
 
 
-# Itaú v2 is the monthly statement, only enough of it for the identification
-ITAU_V2_ROWS = [
-    ("30/10", "SALDO ANTERIOR", None, None, Decimal("5000.00")),
-    ("03/11", "PIX TRANSF COMERCIO ALFA", Decimal("850.00"), None, None),
-    ("03/11", "PAG BOLETO ENERGIA EXEMPLO", None, Decimal("389.90"), None),
-    ("04/11", "TED RECEBIDA DISTRIB BETA", Decimal("2300.00"), None, None),
-    ("04/11", "SISPAG FORNECEDOR DELTA", None, Decimal("560.00"), None),
-    ("05/11", "DEB AUT AGUA SANEAMENTO", None, Decimal("142.18"), None),
-    ("05/11", "TAR PACOTE SERVICOS", None, Decimal("59.90"), None),
-    ("06/11", "PIX TRANSF JOANA FICTICIA", Decimal("120.00"), None, None),
-    ("09/11", "RENDIMENTOS APLIC AUT", Decimal("3.21"), None, None),
-    ("10/11", "PIX TRANSF TRANSPORTES", None, Decimal("980.50"), None),
-    ("11/11", "BOLETO RECEBIDO MERCADO", Decimal("412.37"), None, None),
-    ("12/11", "CARTAO DEBITO POSTO", None, Decimal("215.00"), None),
-    ("13/11", "PIX TRANSF COMERCIO ALFA", Decimal("850.00"), None, None),
-    ("16/11", "PAG BOLETO EMBALAGENS", None, Decimal("1275.40"), None),
-    ("17/11", "TED RECEBIDA DISTRIB BETA", Decimal("2300.00"), None, None),
-    ("18/11", "SISPAG FORNECEDOR DELTA", None, Decimal("560.00"), None),
-]
+# Itaú v2 is the monthly statement, positions measured on the real layout
+# only the first row of a day has a date, credits and debits have their own columns,
+# and accounts with automatic investment print the investment balance every day
+
+
+@dataclass(frozen=True)
+class ItauV2Row:
+    kind: str
+    # the date printed on the row, None when the row takes the date of the row above
+    printed: Optional[date]
+    description: str
+    credit: Optional[Decimal] = None
+    debit: Optional[Decimal] = None
+    balance: Optional[Decimal] = None
+
+
+@dataclass
+class ItauV2Statement:
+    agency: str = "1234"
+    account: str = "56789-0"
+    month: date = date(2026, 11, 1)
+    period_end: date = date(2026, 11, 30)
+    opening: Decimal = Decimal("1000.00")
+    investment_before: Decimal = Decimal("5000.00")
+    rows: list = field(default_factory=list)
+
+    def transactions(self):
+        # each transaction with the date it really has, printed or taken from the row above
+        current = None
+        result = []
+        for row in self.rows:
+            current = row.printed or current
+            if row.kind == "transaction":
+                result.append((current, row))
+        return result
+
+    def cc_closing(self) -> Decimal:
+        return next(r.balance for r in self.rows if r.kind == "closing")
+
 
 ITAU_V2 = {
-    "date_x": 152,
-    "description_x": 210,
-    "credit_right": 398,
-    "debit_right": 458,
-    "balance_right": 551,
-    "row_pitch": 10,
-    "first_page_titles_y": 592,
+    "date_x": 150,
+    "description_x": 208,
+    "credit_right": 396,
+    "debit_right": 456,
+    "balance_right": 549,
+    "size": 7.7,
+    "first_page_titles_y": 594,
     "continuation_titles_y": 92,
-    "last_baseline": 790,
 }
 
 
-def draw_itau_v2_header(page, page_index: int, page_count: int):
-    draw_left(page, 406, 79, "extrato mensal", size=7.7, font=BOLD)
-    draw_left(page, 466, 79, f"ag 1234 cc 56789-0 nov 2026 {page_index + 1:03d}|{page_count:03d}", size=6)
+def itau_v2() -> ItauV2Statement:
+    statement = ItauV2Statement()
+    opening_day = date(2026, 10, 30)
+    first_day = date(2026, 11, 3)
+    debit = Decimal("150.00")
+    credits = [Decimal("2300.00"), Decimal("850.00")]
+    cc_after = statement.opening - debit + sum(credits)
+    # the bank moves the whole account balance into the investment the same day
+    investment_after = statement.investment_before + cc_after
+    rows = [
+        ItauV2Row("opening", opening_day, "Saldo anterior", balance=statement.opening),
+        ItauV2Row("investment", opening_day, "SALDO APLIC AUT MAIS", balance=statement.investment_before),
+        # a date inside the description must not start a row
+        ItauV2Row("transaction", first_day, "PAG BOLETO ENERGIA 03/11", debit=debit),
+        ItauV2Row("transaction", None, "TED RECEBIDA DISTRIB BETA", credit=credits[0]),
+        ItauV2Row("transaction", None, "PIX TRANSF COMERCIO ALFA", credit=credits[1], balance=cc_after),
+        ItauV2Row("investment", None, "SALDO APLIC AUT MAIS", balance=investment_after),
+    ]
+    for day in business_days(date(2026, 11, 4), statement.period_end):
+        rows.append(ItauV2Row("investment", day, "SALDO APLIC AUT MAIS", balance=investment_after))
+    rows.append(ItauV2Row("closing", None, "Saldo em C/C", balance=Decimal("0.00")))
+    rows.append(ItauV2Row("final", None, "Saldo final", balance=investment_after))
+    statement.rows = rows
+    return statement
+
+
+def itau_v2_pages(statement: ItauV2Statement) -> list:
+    # page 1 has room for the first rows, the rest goes to page 2 like in the real file
+    first_page = [(611, 0), (635, 1), (660, 2), (669, 3), (679, 4), (688, 5)]
+    first_page += [(712 + 24 * n, 6 + n) for n in range(4)]
+    taken = len(first_page)
+    rest = [i for i in range(taken, len(statement.rows))]
+    second_page = []
+    y = 109
+    for index in rest:
+        kind = statement.rows[index].kind
+        if kind in ("closing", "final"):
+            y = 445 if kind == "closing" else 455
+        second_page.append((y, index))
+        y += 24
+    return [first_page, second_page]
+
+
+def draw_itau_v2_header(page, page_index: int, page_count: int, statement: ItauV2Statement):
+    # Helvetica is wider than the real condensed font, so it starts further left
+    # to keep the same gap to the account text, otherwise both become one line
+    draw_left(page, 392, 79, "extrato mensal", size=7.7, font=BOLD)
+    month = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"][statement.month.month - 1]
+    draw_left(page, 466, 79, f"ag {statement.agency} cc {statement.account} {month} {statement.month.year} "
+                             f"{page_index + 1:03d}|{page_count:03d}", size=6)
+    # control line printed at the bottom of every page of the real statement
+    draw_left(page, 388, 830, "000123 B123A 01/12/2026 XPTO G1234 I1234567", size=6)
 
 
 def draw_itau_v2_titles(page, y: float):
     c = ITAU_V2
-    draw_left(page, c["date_x"], y, "data", size=7.7, font=BOLD)
-    draw_left(page, c["description_x"], y, "descrição", size=7.7, font=BOLD)
-    draw_right(page, c["credit_right"], y, "entradas R$", size=7.7, font=BOLD)
-    draw_right(page, c["debit_right"], y, "saídas R$", size=7.7, font=BOLD)
-    draw_right(page, c["balance_right"], y, "saldo R$", size=7.7, font=BOLD)
-    draw_right(page, c["credit_right"] - 4, y + 8, "(créditos)", size=7.7)
-    draw_right(page, c["debit_right"], y + 8, "(débitos)", size=7.7)
+    size = c["size"]
+    draw_left(page, c["date_x"], y, "data", size=size, font=BOLD)
+    draw_left(page, c["description_x"], y, "descrição", size=size, font=BOLD)
+    draw_right(page, c["credit_right"], y, "entradas R$", size=size, font=BOLD)
+    draw_right(page, c["debit_right"], y, "saídas R$", size=size, font=BOLD)
+    draw_right(page, c["balance_right"], y, "saldo R$", size=size, font=BOLD)
+    draw_right(page, c["credit_right"] - 6, y + 7, "(créditos)", size=size)
+    draw_right(page, c["debit_right"], y + 7, "(débitos)", size=size)
+
+
+def draw_itau_v2_row(page, y: float, row: ItauV2Row):
+    c = ITAU_V2
+    size = c["size"]
+    if row.printed is not None:
+        draw_left(page, c["date_x"], y, row.printed.strftime("%d/%m"), size=size)
+    draw_left(page, c["description_x"], y, row.description, size=size)
+    if row.credit is not None:
+        draw_right(page, c["credit_right"], y, brl(row.credit), size=size)
+    if row.debit is not None:
+        draw_right(page, c["debit_right"], y, brl(row.debit), size=size)
+    if row.balance is not None:
+        draw_right(page, c["balance_right"], y, brl(row.balance), size=size)
+
+
+def draw_itau_v2_first_page_top(page, statement: ItauV2Statement):
+    # customer block and summary, they hold names and values and stay outside every profile region
+    for n, text in enumerate(["PADARIA FICTICIA DO BAIRRO LTDA", "RUA INVENTADA 123 SALA 4", "01234-567 SAO PAULO SP"]):
+        draw_left(page, 122, 140 + 12 * n, text, size=7.7)
+    draw_left(page, 48, 290, "nov 2026", size=7.7, font=BOLD)
+    draw_left(page, 288, 290, f"PADARIA FICTICIA conta {statement.account} agência {statement.agency}", size=7.7)
+    draw_left(page, 58, 333, "01. Conta Corrente e Aplic Aut Mais", size=7.7, font=BOLD)
+    draw_left(page, 411, 330, "saldo em 30/10/26", size=7.7)
+    draw_left(page, 491, 330, "saldo em 30/11/26", size=7.7)
+    draw_left(page, 430, 340, f"R$ {brl(statement.opening + statement.investment_before)}", size=7.7)
+    draw_left(page, 510, 340, f"R$ {brl(statement.cc_closing() + statement.rows[-1].balance)}", size=7.7)
+    draw_left(page, 148, 511, "total entradas", size=7.7)
+    draw_left(page, 231, 511, "total saídas", size=7.7)
+    draw_left(page, 158, 529, "R$ 3.150,00", size=7.7)
+    draw_left(page, 233, 529, "R$ 150,00", size=7.7)
+    draw_left(page, 56, 572, "Conta Corrente | Movimentação", size=7.7, font=BOLD)
+    # the legend sits at the left of the table, on the same heights as the rows
+    legend = [
+        (592, "A = agendamento"), (601, "B = bloqueio"), (622, "C = crédito a compensar"),
+        (632, "D = débito a compensar"), (643, "P = aplicação programada"), (653, "S = poupança"),
+        (660, "Para demais siglas consulte as"), (669, "notas no final do extrato"),
+    ]
+    for y, text in legend:
+        draw_left(page, 56, y, text, size=6)
+
+
+def draw_itau_v2_after_table(page):
+    # other sections come right after Saldo final, they have money in the same columns
+    draw_left(page, 210, 493, "Lançamentos futuros", size=7.7, font=BOLD)
+    draw_right(page, 398, 493, "entrada R$", size=7.7, font=BOLD)
+    draw_right(page, 461, 493, "saída R$", size=7.7, font=BOLD)
+    draw_left(page, 256, 615, "saldo em", size=7.7)
+    draw_left(page, 326, 615, "valor da", size=7.7)
+    draw_left(page, 378, 615, "rendimentos", size=7.7)
+    draw_left(page, 528, 615, "saldo em", size=7.7)
+    draw_left(page, 158, 625, "histórico", size=7.7)
+    draw_left(page, 157, 664, "(1) Rendimentos creditados no mês", size=7.7)
+    draw_left(page, 58, 740, "total", size=7.7, font=BOLD)
+    for x, value in [(147, "12,34"), (210, "9.000,00"), (289, "12,34"), (346, "0,00"), (403, "12,34"), (474, "9.012,34")]:
+        draw_left(page, x, 740, value, size=7.7)
 
 
 def render_itau_v2() -> bytes:
-    c = ITAU_V2
+    statement = itau_v2()
     doc = pymupdf.open()
-    # all rows fit on page 1 except the last ones, so page 2 also gets the header and titles
-    split = 14
-    chunks = [ITAU_V2_ROWS[:split], ITAU_V2_ROWS[split:]]
-    for n, chunk in enumerate(chunks):
+    pages = itau_v2_pages(statement)
+    page_count = len(pages) + 1
+    for n, placed in enumerate(pages):
         page = doc.new_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
-        draw_itau_v2_header(page, n, len(chunks))
+        draw_itau_v2_header(page, n, page_count, statement)
         if n == 0:
-            draw_left(page, 59, 140, "Conta Corrente | Cheque Especial", size=7.7, font=BOLD)
-            draw_left(page, 148, 510, "total entradas", size=7.7)
-            draw_left(page, 210, 510, "total saídas", size=7.7)
-            draw_left(page, 56, c["first_page_titles_y"], "A = agendamento", size=6)
+            draw_itau_v2_first_page_top(page, statement)
+            draw_itau_v2_titles(page, ITAU_V2["first_page_titles_y"])
             draw_left(page, 58, 830, "Extrato disponível na Internet > Conta Corrente > Extrato Mensal", size=6)
-            titles_y = c["first_page_titles_y"]
         else:
-            titles_y = c["continuation_titles_y"]
-        draw_itau_v2_titles(page, titles_y)
-        y = titles_y + 20
-        for day, description, credit, debit, balance in chunk:
-            draw_left(page, c["date_x"], y, day, size=7.7)
-            draw_left(page, c["description_x"], y, description, size=7.7)
-            if credit is not None:
-                draw_right(page, c["credit_right"], y, brl(credit), size=7.7)
-            if debit is not None:
-                draw_right(page, c["debit_right"], y, brl(debit), size=7.7)
-            if balance is not None:
-                draw_right(page, c["balance_right"], y, brl(balance), size=7.7)
-            y += c["row_pitch"]
-        # control line printed at the bottom of every page of the real statement
-        draw_left(page, 388, 830, "000123 B123A 01/12/2026 XPTO G1234 I1234567", size=6)
+            draw_itau_v2_titles(page, ITAU_V2["continuation_titles_y"])
+        for y, index in placed:
+            draw_itau_v2_row(page, y, statement.rows[index])
+        if n == len(pages) - 1:
+            draw_itau_v2_after_table(page)
+    # the overdraft section has its own page and no transactions
+    page = doc.new_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
+    draw_itau_v2_header(page, page_count - 1, page_count, statement)
+    draw_left(page, 59, 94, "Conta Corrente | Cheque Especial", size=7.7, font=BOLD)
+    draw_left(page, 59, 185, "Taxa de juros mensal", size=7.7)
+    draw_right(page, 308, 185, "8,00%", size=7.7)
+    draw_left(page, 59, 195, "Taxa de juros anual", size=7.7)
+    draw_right(page, 308, 195, "151,82%", size=7.7)
     return finish(doc, producer="PDF Export", creator="eStatements")
 
 
@@ -891,11 +1011,54 @@ def expected_itau_v1(pdf: bytes) -> dict:
     return result
 
 
+def expected_itau_v2(pdf: bytes) -> dict:
+    statement = itau_v2()
+    pages = {}
+    for page_number, placed in enumerate(itau_v2_pages(statement), start=1):
+        for _, index in placed:
+            pages[index] = page_number
+    transactions = []
+    seen = {}
+    current = None
+    for index, row in enumerate(statement.rows):
+        current = row.printed or current
+        if row.kind != "transaction":
+            continue
+        kind = "debit" if row.debit is not None else "credit"
+        amount = row.debit if row.debit is not None else row.credit
+        normalized = " ".join(row.description.upper().split())
+        key = (current, amount, kind, normalized)
+        seen[key] = seen.get(key, 0) + 1
+        transactions.append({
+            "index": len(transactions),
+            "page": pages[index],
+            "date": current.isoformat(),
+            "description": row.description,
+            "normalizedDescription": normalized,
+            "amount": contract_money(amount),
+            "type": kind,
+            "occurrence": seen[key],
+        })
+    result = expected_base("success", pdf, len(itau_v2_pages(statement)) + 1)
+    result.update({
+        "bank": {"code": "itau", "layoutVersion": "v2", "score": ITAU_V2_SCORE,
+                 "runnerUp": {"code": "nubank", "score": 0.0}},
+        "account": {"agency": statement.agency, "number": statement.account},
+        "period": {"start": statement.month.isoformat(), "end": statement.period_end.isoformat()},
+        # the account uses automatic investment, so the check is unavailable (decided with Marcel)
+        "balances": {"opening": contract_money(statement.opening),
+                     "closing": contract_money(statement.cc_closing()), "check": "unavailable"},
+        "transactions": transactions,
+    })
+    return result
+
+
+ITAU_V2_SCORE = 0.76
+
+
 EXPECTED = {
     "itau_v1.pdf": expected_itau_v1,
-    "itau_v2.pdf": lambda pdf: expected_base(
-        "unsupported_version", pdf, 2, MESSAGE_NO_PROFILE,
-        {"code": "itau", "layoutVersion": "v2", "score": 0.76, "runnerUp": {"code": "nubank", "score": 0.0}}),
+    "itau_v2.pdf": lambda pdf: expected_itau_v2(pdf),
     "nubank_v1.pdf": lambda pdf: expected_base(
         "unsupported_version", pdf, 2, MESSAGE_NO_PROFILE,
         {"code": "nubank", "layoutVersion": "v1", "score": 0.63, "runnerUp": {"code": "itau", "score": 0.05}}),

@@ -70,6 +70,9 @@ python -m parser.index parser/samples/itau_v1.pdf
 }
 ```
 
+Hoje só o Itaú tem extração. O BB e o Nubank são identificados e saem como
+`unsupported_version`.
+
 O exemplo foi encurtado. A saída completa está em
 [`parser/samples/itau_v1.expected.json`](parser/samples/itau_v1.expected.json).
 
@@ -153,9 +156,20 @@ Nubank, e um extrato do Itaú com `nubank.com.br` numa descrição é classifica
 ### Fase 2, extração guiada pelo perfil
 
 1. **Perfil** ([`profiles/`](parser/profiles/)). Diz em pontos quais regiões podem ser
-   lidas. No Itaú v1 são a linha da conta (só o lado direito, sem o nome do cliente), a
-   linha do período e as colunas de data, descrição, valor e saldo. As colunas Razão
-   Social e CNPJ/CPF, que são de terceiros, ficam fora de qualquer região e nunca são lidas.
+   lidas e qual abordagem de extração usar, porque cada layout funciona de um jeito.
+
+   | | Itaú v1 ("Lançamentos") | Itaú v2 (extrato mensal) |
+   |---|---|---|
+   | Regiões | lado direito da linha da conta, linha do período, colunas | linha do cabeçalho, colunas |
+   | Início de uma linha | célula de data | qualquer valor em entradas, saídas ou saldo |
+   | Data | em toda linha, `dd/mm/aaaa` | só na primeira linha do dia, `dd/mm`, as outras herdam |
+   | Valor | uma coluna com sinal | entradas e saídas separadas |
+   | Período | linha `Lançamentos do período` | mês e ano do cabeçalho (`nov 2026`) |
+   | Saldo final | último `SALDO TOTAL DISPONÍVEL DIA` | `Saldo em C/C` |
+   | Fim da tabela | fim das páginas | `Saldo final`, depois vêm rendimentos e cheque especial |
+
+   O que fica fora das regiões nunca é lido. No v1 são as colunas Razão Social e CNPJ/CPF
+   de terceiros, e no v2 são o bloco do cliente, o resumo e a legenda.
 2. **Extração** ([`extract.py`](parser/extract.py)). Toda leitura usa `get_text` com
    `clip` igual a uma região do perfil. Uma linha da tabela começa numa célula de data
    com valor ou saldo na mesma altura, e cada linha de descrição vai para a data mais
@@ -168,7 +182,10 @@ Nubank, e um extrato do Itaú com `nubank.com.br` numa descrição é classifica
    separar duas compras idênticas no mesmo dia de um extrato enviado duas vezes.
 5. **Conferência de saldo** ([`balances.py`](parser/balances.py)). Saldo inicial mais
    créditos menos débitos tem que dar o saldo final (`ok`). Se não der, é `mismatch`, e o
-   C# manda a importação para revisão humana.
+   C# manda a importação para revisão humana. Em contas com aplicação automática
+   (`SALDO APLIC AUT MAIS` no Itaú v2), o banco move dinheiro para a aplicação e credita
+   rendimento sem imprimir como lançamento, então a conta nunca fecha e o check é
+   `unavailable`.
 
 [`pipeline.py`](parser/pipeline.py) encadeia tudo, e [`result.py`](parser/result.py)
 monta o JSON na ordem do contrato.
@@ -210,7 +227,7 @@ criptografia sorteia um vetor de inicialização a cada execução.
 | PDF | Para que serve |
 |---|---|
 | `itau_v1.pdf` | caso completo de sucesso, com compra repetida, descrição longa e `nubank.com.br` no topo da página 2 |
-| `itau_v2.pdf` | Itaú extrato mensal, só identificação |
+| `itau_v2.pdf` | Itaú extrato mensal com aplicação automática, datas herdadas e seções depois do `Saldo final` |
 | `bb_v1.pdf`, `bb_v2.pdf` | BB "Consultas" do internet banking e layout PDFium, só identificação |
 | `nubank_v1.pdf` | Nubank com a armadilha `PIX itau.com.br/empresas` |
 | `unknown_bank.pdf`, `ambiguous.pdf` | banco sem detector e sinais fracos de dois bancos |
@@ -259,7 +276,7 @@ parser/
   features.py               Evidências mascaradas da fase 1
   classify.py               Escolhe banco e versão, ou unknown_bank
   score/                    Detectores. itau (v1, v2), nubank (v1) e bb (v1, v2). inter ainda vazio
-  profiles/                 Perfis de extração. itau_v1
+  profiles/                 Perfis de extração. itau_v1 e itau_v2
   extract.py                Lê conta, período e linhas pelas regiões do perfil
   normalize.py              Campos do contrato e occurrence
   balances.py               Saldo inicial, final e conferência
@@ -282,7 +299,7 @@ pdf/                        Extratos reais (ignorado pelo Git)
 
 ## Bancos
 
-- [x] Itaú. Identificação das versões v1 ("Lançamentos") e v2 (extrato mensal), e extração da v1
+- [x] Itaú. Identificação e extração das versões v1 ("Lançamentos") e v2 (extrato mensal)
 - [x] Nubank. Identificação da v1
 - [x] Banco do Brasil (BB). Identificação das versões v1 ("Consultas" do internet banking) e v2 (PDFium)
 - [ ] Inter
@@ -309,4 +326,3 @@ pdf/                        Extratos reais (ignorado pelo Git)
 ## Próximos passos
 
 - Detector do Inter, assim que houver um extrato real para calibrar.
-- Extração do Itaú v2 (extrato mensal).

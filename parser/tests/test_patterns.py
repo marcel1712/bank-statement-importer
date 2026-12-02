@@ -195,3 +195,19 @@ def test_account_shape_has_no_real_digits():
 def test_find_account_none(text):
     assert patterns.find_account(text) is None
     assert patterns.account_shape(text) is None
+
+
+# month of a monthly statement
+
+@pytest.mark.parametrize("text, expected", [
+    ("ag 1234 cc 56789-0 nov 2026 001|003", (date(2026, 11, 1), date(2026, 11, 30))),
+    ("extrato FEV 2028", (date(2028, 2, 1), date(2028, 2, 29))),
+    ("dez 2026", (date(2026, 12, 1), date(2026, 12, 31))),
+])
+def test_find_month_period(text, expected):
+    assert patterns.find_month_period(text) == expected
+
+
+@pytest.mark.parametrize("text", ["ag 1234 cc 56789-0", "agosto", "nov 26", "novembro 2026"])
+def test_find_month_period_none(text):
+    assert patterns.find_month_period(text) is None
