@@ -230,9 +230,13 @@ pytest parser/tests/test_samples.py
 
 ## Bloco D. Extração guiada pelo perfil (Itaú v1)
 
-### [ ] T13. Perfil do layout Itaú v1
+### [x] T13. Perfil do layout Itaú v1
 **Objetivo.** Descrever em dados quais regiões podem ser lidas e onde ficam as colunas.
-**Arquivos.** criar `parser/profiles/__init__.py` (busca por banco e versão), `parser/profiles/base.py`, `parser/profiles/itau_v1.py`, `parser/tests/test_profiles.py`
+**Arquivos.** criar `parser/profiles/__init__.py` (busca por banco e versão), `parser/profiles/base.py`, `parser/profiles/itau_v1.py`, `parser/tests/test_profiles.py`, e ajustar `parser/samples/generate.py`
+- medido no real com sondas mascaradas. Saldo inicial `SALDO ANTERIOR`, período na linha `Lançamentos do período: dd/mm/aaaa até dd/mm/aaaa`, bloco de resumo com saldo e limite acima dela
+- colunas data 30–88, descrição 88–227,5, valor 450–512, saldo 512–566. A faixa 227,5–450 (Razão Social e CNPJ/CPF) nunca é lida
+- região da conta só no lado direito do cabeçalho, sem o nome e o CNPJ do cliente
+- o sintético ganhou o bloco de resumo, a linha do período e descrições de duas linhas centradas na data, como no real
 - região da linha de agência e conta na página 1
 - faixas de x das colunas data, lançamento, valor e saldo. Razão Social e CNPJ/CPF ficam fora de qualquer região
 - rótulos de saldo inicial, de `SALDO TOTAL DISPONÍVEL DIA` e do saldo final, e linhas para ignorar
@@ -252,6 +256,8 @@ pytest parser/tests/test_samples.py
 **Objetivo.** Montar as linhas da tabela em data, descrição e valor com a página de cada uma.
 **Arquivos.** `parser/extract.py`, `parser/tests/test_extract.py`
 - agrupar palavras por linha usando as faixas de coluna do perfil
+- uma linha de lançamento começa numa célula de data com x0 abaixo de `date_x0_max` e precisa de valor ou saldo na mesma altura. O bloco final do real tem `Atualizado em dd/mm/aaaa` dentro da coluna de data, e uma descrição pode ter uma data no meio
+- cada linha de descrição vai para a data mais próxima dentro de `row_reach`, porque no real a descrição de duas linhas fica uma acima e outra abaixo da data
 - juntar descrição quebrada em duas linhas
 - separar saldo inicial, saldos do dia e saldo final dos lançamentos
 - ignorar bloco de SAC e Ouvidoria e linhas fora da tabela

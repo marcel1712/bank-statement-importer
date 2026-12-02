@@ -40,6 +40,10 @@ class ItauV1Statement:
     account: str
     opening_day: date
     opening_balance: Decimal
+    period_start: date = date(2026, 11, 1)
+    period_end: date = date(2026, 11, 30)
+    # the overdraft limit only shows up in the summary block, the profile never reads it
+    credit_limit: Decimal = Decimal("5000.00")
     # one list per business day, in the order they are printed
     days: list = field(default_factory=list)
 
@@ -187,7 +191,8 @@ def paginate(rows):
             pages.append(current)
             current = []
             y = ITAU_V1["continuation_rows_y"]
-        current.append((y, row))
+        # the date sits in the middle of the row, so a two line description has a line above and below it
+        current.append((y + (height - ITAU_V1["row_pitch"]) / 2, row))
         y += height
     pages.append(current)
     return pages
@@ -237,7 +242,19 @@ def draw_first_page_header(page, statement: ItauV1Statement):
     draw_left(page, 34 + text_width(statement.company) + 4, 93, f"CNPJ {statement.company_cnpj}")
     draw_left(page, 436, 93, "Agência")
     draw_left(page, 470, 93, f"{statement.agency} Conta {statement.account}")
-    draw_left(page, 34, 170, "Lançamentos", size=10.5)
+    # summary block with balance and limit, it has customer values and stays outside every profile region
+    closing = statement.closing_balance()
+    summary = [
+        (35, "Saldo total", brl(closing)),
+        (160, "Limite da conta", brl(statement.credit_limit)),
+        (300, "Limite utilizado", brl(Decimal("0"))),
+        (440, "Disponível", brl(closing + statement.credit_limit)),
+    ]
+    for x, label, value in summary:
+        draw_left(page, x, 128, label)
+        draw_left(page, x, 148, f"R$ {value}", size=10.5)
+    period = f"{statement.period_start:%d/%m/%Y} até {statement.period_end:%d/%m/%Y}"
+    draw_left(page, 34, 187, f"Lançamentos do período: {period}", size=10.5)
     c = ITAU_V1
     y = c["first_page_titles_y"]
     draw_left(page, c["date_x"], y, "Data")
@@ -262,8 +279,10 @@ def draw_row(page, y: float, row):
     else:
         t = row[1]
         draw_left(page, c["date_x"], y, t.day.strftime("%d/%m/%Y"))
-        for n, line in enumerate(wrap(t.description, c["description_width"])):
-            draw_left(page, c["description_x"], y + n * c["wrap_pitch"], line)
+        lines = wrap(t.description, c["description_width"])
+        for n, line in enumerate(lines):
+            offset = (n - (len(lines) - 1) / 2) * c["wrap_pitch"]
+            draw_left(page, c["description_x"], y + offset, line)
         if t.counterparty:
             draw_left(page, c["counterparty_x"], y, wrap(t.counterparty, c["counterparty_width"])[0])
             draw_left(page, c["counterparty_id_x"], y, t.counterparty_id)
