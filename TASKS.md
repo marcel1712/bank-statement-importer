@@ -155,7 +155,7 @@ pytest parser/tests/test_samples.py
 **Pronto quando.** No `itau_v1.pdf` o topo das páginas de continuação cai no corpo, e no `nubank_v1.pdf` o cabeçalho repetido e o rodapé saem como confiáveis.
 **Como verificar.** `pytest parser/tests/test_reader.py`
 
-### [ ] T07. Padrões de texto
+### [x] T07. Padrões de texto
 **Objetivo.** Regex de agência e conta, período, datas e valores em formato brasileiro.
 **Arquivos.** `parser/patterns.py`, `parser/tests/test_patterns.py`
 - formatos de conta dos layouts da referência (`Agência 9999 Conta 9999999-9`, `ag 9999 cc 99999-9`, `Agência 9999 Conta 999999999-9`), só verificando na fase 1 e extraindo na fase 2
@@ -230,7 +230,8 @@ pytest parser/tests/test_samples.py
 ### [ ] T14. Conta e período
 **Objetivo.** Ler agência, conta e período só pelas regiões (`clip`) do perfil.
 **Arquivos.** criar `parser/extract.py`, `parser/tests/test_extract.py`
-- período tirado da primeira e da última data dos lançamentos quando o layout não imprime o período
+- o Itaú v1 real imprime um período na página 1 (visto com `find_period` na T07), então o perfil lê esse período e o sintético precisa ganhar essa linha
+- período tirado da primeira e da última data dos lançamentos só quando o layout não imprime o período
 **Pronto quando.** No `itau_v1.pdf` saem a agência, a conta e o período inventados. Um teste confirma que o nome e o CNPJ do cliente nunca aparecem no resultado.
 **Como verificar.** `pytest parser/tests/test_extract.py`
 
