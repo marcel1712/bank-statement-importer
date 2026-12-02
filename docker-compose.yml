@@ -1,0 +1,13 @@
+# local RabbitMQ for the worker and its integration test
+# management UI at http://localhost:15672 with guest and guest
+services:
+  rabbitmq:
+    image: rabbitmq:3.13.7-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10

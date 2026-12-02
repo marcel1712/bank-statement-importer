@@ -357,8 +357,12 @@ pytest parser/tests/test_cli.py
 - ack só depois da confirmação da publicação
 - `correlationId` em toda linha de log
 - mensagem repetida reprocessa sem efeito colateral
+- mensagem que não dá para processar (JSON inválido, campo faltando, arquivo inexistente ou bug) recebe nack sem requeue e vai para a dead letter queue `statement.parse.dlq` (decidido em 2026-12-02)
+- `sha256` da mensagem diferente do arquivo não bloqueia nada, o resultado é publicado e o C# compara com `file.sha256` (decidido em 2026-12-02)
+- se a publicação falhar, a mensagem volta para a fila com requeue, porque a falha é do broker e não da mensagem
 **Pronto quando.** Teste com RabbitMQ local publica uma mensagem e recebe o resultado com o mesmo envelope.
 **Como verificar.** `docker compose up -d rabbitmq && pytest parser/tests/test_worker.py`
+- código e testes com canal falso prontos. Falta rodar o teste de integração (`pytest -m integration`) com o broker no ar, porque o Docker Desktop estava parado na sessão de 2026-12-02
 
 ### [ ] T24. Detectores BB e Inter (só identificação)
 **Objetivo.** Reconhecer Banco do Brasil e Inter, mesmo sem extração.
