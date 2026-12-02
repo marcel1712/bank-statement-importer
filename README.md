@@ -211,6 +211,7 @@ criptografia sorteia um vetor de inicialização a cada execução.
 |---|---|
 | `itau_v1.pdf` | caso completo de sucesso, com compra repetida, descrição longa e `nubank.com.br` no topo da página 2 |
 | `itau_v2.pdf` | Itaú extrato mensal, só identificação |
+| `bb_v1.pdf`, `bb_v2.pdf` | BB "Consultas" do internet banking e layout PDFium, só identificação |
 | `nubank_v1.pdf` | Nubank com a armadilha `PIX itau.com.br/empresas` |
 | `unknown_bank.pdf`, `ambiguous.pdf` | banco sem detector e sinais fracos de dois bancos |
 | `scanned.pdf`, `encrypted.pdf`, `invalid.pdf` | falhas de arquivo |
@@ -257,7 +258,7 @@ parser/
   patterns.py               Datas, valores, períodos, agência e conta
   features.py               Evidências mascaradas da fase 1
   classify.py               Escolhe banco e versão, ou unknown_bank
-  score/                    Detectores. itau (v1, v2) e nubank (v1). bb e inter ainda vazios
+  score/                    Detectores. itau (v1, v2), nubank (v1) e bb (v1, v2). inter ainda vazio
   profiles/                 Perfis de extração. itau_v1
   extract.py                Lê conta, período e linhas pelas regiões do perfil
   normalize.py              Campos do contrato e occurrence
@@ -283,7 +284,7 @@ pdf/                        Extratos reais (ignorado pelo Git)
 
 - [x] Itaú. Identificação das versões v1 ("Lançamentos") e v2 (extrato mensal), e extração da v1
 - [x] Nubank. Identificação da v1
-- [ ] Banco do Brasil (BB)
+- [x] Banco do Brasil (BB). Identificação das versões v1 ("Consultas" do internet banking) e v2 (PDFium)
 - [ ] Inter
 - [ ] C6 Bank
 - [ ] Santander
@@ -307,5 +308,5 @@ pdf/                        Extratos reais (ignorado pelo Git)
 
 ## Próximos passos
 
-- Detectores do BB e do Inter.
+- Detector do Inter, assim que houver um extrato real para calibrar.
 - Extração do Itaú v2 (extrato mensal).

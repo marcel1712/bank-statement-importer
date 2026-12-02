@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "1.0",
+  "parserVersion": "0.1.0",
+  "status": "unsupported_version",
+  "error": {
+    "code": "unsupported_version",
+    "message": "no extraction profile for this bank and layout version"
+  },
+  "file": {
+    "sha256": "f134d3ff45f34367447af5a7594c1efb434e5e0dfd151c5c46c5ae4f7aa58d23",
+    "pages": 2
+  },
+  "bank": {
+    "code": "bb",
+    "layoutVersion": "v2",
+    "score": 0.68,
+    "runnerUp": {
+      "code": "itau",
+      "score": 0.0
+    }
+  },
+  "account": null,
+  "period": null,
+  "balances": null,
+  "transactions": null
+}

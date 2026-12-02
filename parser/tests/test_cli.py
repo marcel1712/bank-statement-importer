@@ -83,8 +83,9 @@ def test_unknown_bank_logs_the_top_two_but_not_in_the_json():
     assert json.loads(run.stdout)["bank"] is None
     err = run.stderr.decode("utf-8")
     assert "status=unknown_bank" in err
-    assert "top=itau:0.00" in err
-    assert "runner_up=nubank:0.00" in err
+    # Extrato de Conta Corrente alone gives bb a little, still far below the minimum
+    assert "top=bb:0.30" in err
+    assert "runner_up=itau:0.00" in err
 
 
 def test_missing_file_is_exit_one_without_the_path(tmp_path):

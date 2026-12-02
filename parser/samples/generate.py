@@ -688,6 +688,95 @@ def render_invalid() -> bytes:
     return b"this is not a pdf, it is a plain text file used to test invalid_pdf\n"
 
 
+# Banco do Brasil, only enough of each layout for the identification
+BB_ROWS = [
+    ("03/11/2026", "0001", "13105", "Pix - Recebido", "000101", Decimal("350.50")),
+    ("05/11/2026", "0001", "13113", "Pix - Enviado", "000102", Decimal("-120.00")),
+    ("10/11/2026", "0000", "14020", "Pagamento de Boleto", "000103", Decimal("-89.90")),
+    ("12/11/2026", "0001", "13105", "Pix - Recebido", "000104", Decimal("1200.00")),
+    ("18/11/2026", "0000", "14175", "Tarifa Pacote de Serviços", "000105", Decimal("-19.90")),
+]
+
+
+def render_bb_v1() -> bytes:
+    # the "Consultas" statement of the internet banking printed from Chrome
+    # the browser prints the page title Banco do Brasil at the top of every page
+    doc = pymupdf.open()
+    balance = Decimal("2000.00")
+    rows = list(BB_ROWS)
+    chunks = [rows[:3], rows[3:]]
+    for n, chunk in enumerate(chunks):
+        page = doc.new_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
+        draw_left(page, 24, 22, "01/12/2026, 10:00", size=7.5)
+        draw_left(page, 317, 22, "Banco do Brasil", size=7.5)
+        draw_right(page, 571, 825, f"{n + 1}/{len(chunks)}", size=8)
+        if n == 0:
+            draw_left(page, 121, 78, "Consultas - Extrato de conta corrente", size=10, font=BOLD)
+            draw_left(page, 48, 112, "Cliente - Conta atual", size=7.5)
+            draw_left(page, 48, 130, "Agência 1234-5 Conta corrente 12345-6 PADARIA FICTICIA DO BAIRRO LTDA", size=7.5)
+            y = 209
+            titles = [(60, "Dt. balancete"), (115, "Dt. movimento"), (175, "Ag. origem"), (220, "Lote"),
+                      (250, "Histórico"), (390, "Documento")]
+            for x, title in titles:
+                draw_left(page, x, y, title, size=7.5, font=BOLD)
+            draw_right(page, 500, y, "Valor R$", size=7.5, font=BOLD)
+            draw_right(page, 550, y, "Saldo", size=7.5, font=BOLD)
+            y = 228
+        else:
+            y = 60
+        for day, agency, batch, history, document, amount in chunk:
+            balance += amount
+            draw_left(page, 60, y, day, size=7.5)
+            draw_left(page, 175, y, agency, size=7.5)
+            draw_left(page, 220, y, batch, size=7.5)
+            draw_left(page, 250, y, history, size=7.5)
+            draw_left(page, 390, y, document, size=7.5)
+            sign = "D" if amount < 0 else "C"
+            draw_right(page, 500, y, f"{brl(abs(amount))} {sign}", size=7.5)
+            y += 14
+        if n == len(chunks) - 1:
+            draw_left(page, 250, y + 6, "S A L D O", size=7.5, font=BOLD)
+            draw_right(page, 550, y + 6, f"{brl(balance)} C", size=7.5, font=BOLD)
+    return finish(
+        doc,
+        producer="Skia/PDF m120",
+        creator="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/120.0.0.0 Safari/537.36",
+        title="Banco do Brasil",
+    )
+
+
+def render_bb_v2() -> bytes:
+    # the PDFium layout, a header repeated on every page and no bank name as text
+    doc = pymupdf.open()
+    rows = list(BB_ROWS)
+    chunks = [rows[:3], rows[3:]]
+    balance = Decimal("2000.00")
+    for n, chunk in enumerate(chunks):
+        page = doc.new_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
+        draw_left(page, 70, 31, "Extrato de Conta Corrente", size=11)
+        draw_left(page, 71, 53, "Cliente PADARIA FICTICIA DO BAIRRO LTDA", size=10)
+        draw_left(page, 220, 74, "Agência: 123-4 Conta: 12345-6", size=10)
+        draw_left(page, 30, 95, "Lançamentos", size=10)
+        y = 110
+        for x, title in [(30, "Dia"), (91, "Lote"), (152, "Documento"), (266, "Histórico")]:
+            draw_left(page, x, y, title, size=10)
+        draw_right(page, 570, y, "Valor", size=10)
+        y = 130
+        for day, agency, batch, history, document, amount in chunk:
+            balance += amount
+            draw_left(page, 30, y, day)
+            draw_left(page, 91, y, batch)
+            draw_left(page, 152, y, document)
+            draw_left(page, 266, y, history)
+            sign = "(-)" if amount < 0 else "(+)"
+            draw_right(page, 570, y, f"{brl(abs(amount))} {sign}")
+            draw_left(page, 266, y + 13, "Saldo do dia")
+            draw_right(page, 570, y + 13, f"{brl(balance)} (+)")
+            y += 32
+    return finish(doc, producer="PDFium", creator="PDFium")
+
+
 SAMPLES = {
     "itau_v1.pdf": lambda: render_itau_v1(itau_v1()),
     "itau_v2.pdf": render_itau_v2,
@@ -697,6 +786,8 @@ SAMPLES = {
     "scanned.pdf": render_scanned,
     "encrypted.pdf": render_encrypted,
     "invalid.pdf": render_invalid,
+    "bb_v1.pdf": render_bb_v1,
+    "bb_v2.pdf": render_bb_v2,
 }
 
 # encryption picks a random IV every time, so this file is only written when missing
@@ -814,6 +905,12 @@ EXPECTED = {
     # pages stay 0, the count of an encrypted file cannot be trusted before the password
     "encrypted.pdf": lambda pdf: expected_base("encrypted", pdf, 0, MESSAGE_ENCRYPTED),
     "invalid.pdf": lambda pdf: expected_base("invalid_pdf", pdf, 0, MESSAGE_INVALID),
+    "bb_v1.pdf": lambda pdf: expected_base(
+        "unsupported_version", pdf, 2, MESSAGE_NO_PROFILE,
+        {"code": "bb", "layoutVersion": "v1", "score": 0.78, "runnerUp": {"code": "itau", "score": 0.0}}),
+    "bb_v2.pdf": lambda pdf: expected_base(
+        "unsupported_version", pdf, 2, MESSAGE_NO_PROFILE,
+        {"code": "bb", "layoutVersion": "v2", "score": 0.68, "runnerUp": {"code": "itau", "score": 0.0}}),
 }
 
 

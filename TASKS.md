@@ -16,6 +16,7 @@ Decisões aprovadas em 2026-12-02
 - JSON com `indent=2`, chaves na ordem do contrato, UTF-8 sem escapar acentos, `score` com duas casas e quebra de linha no fim.
 - Python 3.10.
 - Até segunda só Itaú (completo) e Nubank (identificação). BB e Inter ficam para depois do worker.
+- BB tem duas versões. v1 é o extrato "Consultas" do internet banking (impressão do Chrome e download iText têm a mesma tabela), v2 é o layout do PDFium. O Inter fica sem detector até existir um extrato real em `pdf/inter/` (decidido em 2026-12-02).
 - Layout identificado em que a conta (ou o período, quando também não há lançamentos) não aparece na região do perfil vira `unsupported_version`, com `bank` preenchido.
 - Itaú v1 é a exportação "Lançamentos" do internet banking. Itaú v2 é o extrato mensal (eStatements), só identificação por enquanto.
 - Zona confiável não é só porcentagem da página. Cabeçalho confiável é o que fica acima da linha de títulos das colunas na página 1, mais as linhas repetidas na mesma posição em todas as páginas. Linha com cara de lançamento (data e valor) é sempre corpo, em qualquer posição.
@@ -52,6 +53,17 @@ Levantada com `inspect_layout` em 2026-12-02. Só estrutura, nenhum dado de clie
 - cabeçalho repetido com CNPJ, `Agência 9999 Conta 999999999-9`
 - sem linha de títulos de colunas, lançamentos agrupados por dia
 - rodapé da página 1 com `ouvidoria@nubank.com.br` e `Extrato gerado dia ...`
+
+**BB v1, "Consultas" do internet banking**
+- impressão do Chrome (`producer=Skia/PDF`, `title=Banco do Brasil`, cabeçalho do navegador `dd/mm/aaaa, hh:mm Banco do Brasil` em toda página) ou download iText (sem título)
+- cabeçalho `Consultas - Extrato de conta corrente`
+- títulos `Dt. balancete | Dt. movimento | Ag. origem | Lote | Histórico | Documento | Valor R$ | Saldo`
+- rodapé do download iText com `Central de Atendimento BB` e `Ouvidoria BB`
+
+**BB v2, PDFium**
+- `producer=PDFium`, `creator=PDFium`, nenhum texto com o nome do banco
+- cabeçalho repetido `Extrato de Conta Corrente`, `Cliente ...`, `Agência: 999-9 Conta: 99999-9`
+- títulos `Dia | Lote | Documento | Histórico | Valor`, valores com `(+)` e `(-)` e linhas `Saldo do dia`
 
 ---
 
@@ -351,7 +363,7 @@ pytest parser/tests/test_cli.py
 
 ## Bloco F. Depois
 
-### [ ] T23. Modo fila com RabbitMQ
+### [x] T23. Modo fila com RabbitMQ
 **Objetivo.** `python -m parser.worker` consome `statement.parse` e publica em `statement.parsed`, como no contrato.
 **Arquivos.** criar `parser/worker.py`, `parser/tests/test_worker.py`, `docker-compose.yml` com RabbitMQ, adicionar `pika` com versão fixa
 - ack só depois da confirmação da publicação
@@ -362,17 +374,27 @@ pytest parser/tests/test_cli.py
 - se a publicação falhar, a mensagem volta para a fila com requeue, porque a falha é do broker e não da mensagem
 **Pronto quando.** Teste com RabbitMQ local publica uma mensagem e recebe o resultado com o mesmo envelope.
 **Como verificar.** `docker compose up -d rabbitmq && pytest parser/tests/test_worker.py`
-- código e testes com canal falso prontos. Falta rodar o teste de integração (`pytest -m integration`) com o broker no ar, porque o Docker Desktop estava parado na sessão de 2026-12-02
+- teste de integração e o processo `python -m parser.worker` verificados com o broker no ar. 444 testes passam
 
-### [ ] T24. Detectores BB e Inter (só identificação)
-**Objetivo.** Reconhecer Banco do Brasil e Inter, mesmo sem extração.
-**Arquivos.** `parser/samples/generate.py` (`bb_v1.pdf` e `inter_v1.pdf`), `parser/score/bb/` (`v1.py`), `parser/score/inter/` (`v1.py`), testes em `parser/tests/score/`
-- o BB tem três layouts reais (impressão do Chrome, iText e PDFium), rodar o inspector de novo antes de começar
+### [x] T24. Detector BB (só identificação)
+**Objetivo.** Reconhecer o Banco do Brasil, mesmo sem extração.
+**Arquivos.** `parser/samples/generate.py` (`bb_v1.pdf` e `bb_v2.pdf` com golden files), `parser/score/bb/` (`v1.py`, `v2.py`), `parser/classify.py`, `parser/tests/score/test_bb.py`
+- regras do banco, `Banco do Brasil` no título dos metadados e no cabeçalho, `Ouvidoria BB` no rodapé
+- v1 pelo cabeçalho `Consultas - Extrato de conta corrente` e pelos títulos. v2 pela linha exata `Extrato de Conta Corrente`, formato da conta, títulos e `producer`
+- nos PDFs reais os três BB foram reconhecidos (Chrome 0,69 e iText 0,58 na v1, PDFium 0,68 na v2), sem falso positivo nos outros bancos
+- o `unknown_bank.pdf` sintético passou a ter o BB em primeiro com 0,30 por causa de `Extrato de Conta Corrente`, e continua `unknown_bank`
 **Pronto quando.** Cada PDF sintético é reconhecido pelo próprio detector, fica baixo nos outros, e o classificador devolve `unsupported_version` para eles.
-**Como verificar.** `pytest parser/tests/score/ parser/tests/test_classify.py`
+**Como verificar.** `pytest parser/tests/score/ parser/tests/test_classify.py parser/tests/test_golden.py`
 
 ### [ ] T25. Extração do Itaú v2 (extrato mensal)
 **Objetivo.** Perfil e extração do extrato mensal, com entradas e saídas em colunas separadas e datas sem ano.
 **Arquivos.** `parser/profiles/itau_v2.py`, `parser/samples/generate.py`, testes e golden file do v2
 **Pronto quando.** `itau_v2.pdf` gera `success` com o JSON esperado.
 **Como verificar.** `pytest -v`
+
+### [ ] T26. Detector Inter (só identificação)
+**Objetivo.** Reconhecer o Inter, mesmo sem extração.
+**Arquivos.** `parser/samples/generate.py` (`inter_v1.pdf` e golden file), `parser/score/inter/` (`v1.py`), `parser/classify.py`, `parser/tests/score/test_inter.py`
+- espera um extrato real em `pdf/inter/` para calibrar com o inspector mascarado. Sem ele não há regras, para não inventar o layout
+**Pronto quando.** O sintético é reconhecido como inter v1, fica baixo nos outros detectores e o real é reconhecido sem falso positivo.
+**Como verificar.** `pytest parser/tests/score/ parser/tests/test_classify.py parser/tests/test_golden.py`
