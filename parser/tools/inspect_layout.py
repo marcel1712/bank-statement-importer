@@ -42,8 +42,15 @@ LAYOUT_WORDS = {
     "jun", "jul", "ago", "set", "out", "nov", "dez",
     # small connecting words and currency
     "de", "da", "do", "das", "dos", "a", "o", "as", "os", "e", "em", "no", "na", "nos",
-    "nas", "para", "por", "com", "ate", "seu", "sua", "r", "rs",
+    "nas", "para", "por", "com", "ate", "seu", "sua", "r", "rs", "h",
 }
+
+# fixed tokens made of single letters that are safe to show
+FIXED_TOKENS = {"s.a.", "s.a", "s/a", "r$", "(r$)"}
+
+# rows this close to a transaction row in the header or footer are treated as part of it
+# because long descriptions wrap into a second line
+TABLE_MARGIN = 12
 
 # words that usually form the title row of the transactions table
 COLUMN_WORDS = {
@@ -55,6 +62,8 @@ COLUMN_WORDS = {
 DATE_RE = re.compile(r"^\d{2}/\d{2}(/\d{2,4})?$")
 MONEY_RE = re.compile(r"^(R\$)?-?[\d.]*\d,\d{2}-?[CD]?$")
 LETTERS_RE = re.compile(r"[^\W\d_]+")
+# a lone letter followed by a dot, like the J. in a shortened name
+INITIAL_RE = re.compile(r"(?<![^\W\d_])[^\W\d_]\.")
 
 
 def fold(text: str) -> str:
@@ -71,10 +80,17 @@ def mask_text(text: str, extra_words: set) -> str:
         if MONEY_RE.match(token.strip(".:;()")):
             out.append("<money>")
             continue
-        runs = LETTERS_RE.findall(fold(token))
-        # single letters are kept because they are mostly S.A. or column codes
-        if all(len(run) == 1 or run in allowed for run in runs):
+        folded = fold(token)
+        if folded.strip(",;:|") in FIXED_TOKENS:
+            out.append(token)
+            continue
+        runs = LETTERS_RE.findall(folded)
+        safe = not INITIAL_RE.search(folded) and all(run in allowed for run in runs)
+        if safe:
             out.append(re.sub(r"\d", "9", token))
+        elif runs and all(len(run) == 1 for run in runs):
+            # initials of a name leak too much even one letter at a time
+            out.append("*")
         else:
             out.append("***")
     return " ".join(out)
@@ -134,6 +150,21 @@ def classify_word(word: str) -> str:
     return "text"
 
 
+def looks_like_transaction(text: str) -> bool:
+    kinds = {classify_word(w.strip(".:;()")) for w in text.split()}
+    return "date" in kinds and "money" in kinds
+
+
+def row_shape(text: str) -> str:
+    # only the order of dates, text and money is shown, never the words
+    shape = []
+    for word in text.split():
+        kind = classify_word(word.strip(".:;()"))
+        if not shape or shape[-1] != kind:
+            shape.append(kind)
+    return " ".join(f"<{kind}>" for kind in shape)
+
+
 def is_column_title(text: str) -> bool:
     words = set(LETTERS_RE.findall(fold(text)))
     return len(words & COLUMN_WORDS) >= 2
@@ -178,19 +209,32 @@ def inspect(doc, header_ratio, footer_ratio, max_pages, extra_words):
         if lines:
             text_pages += 1
         body = []
+        edges = {"header": [], "footer": []}
         for line in lines:
             x0, y0, x1, y1 = line["bbox"]
             zone = zone_of(y0, y1, height, header_ratio, footer_ratio)
             for font in line["fonts"]:
                 fonts[zone][font] += 1
-
             if zone == "body":
                 body.append(line)
-                continue
+            else:
+                edges[zone].append(line)
 
-            key = (zone, line["bbox"])
-            positions[key].add(i)
-            masked_by_position[key] = mask_text(line["text"], extra_words)
+        for zone, zone_lines in edges.items():
+            rows = merge_rows(zone_lines)
+            # when the table runs into the header or footer zone those rows are
+            # transactions, so they only show their shape
+            table = [r for r in rows if looks_like_transaction(r["text"])]
+            if table:
+                top = min(r["bbox"][1] for r in table) - TABLE_MARGIN
+                bottom = max(r["bbox"][3] for r in table) + TABLE_MARGIN
+            for row in rows:
+                key = (zone, row["bbox"])
+                positions[key].add(i)
+                if table and row["bbox"][3] >= top and row["bbox"][1] <= bottom:
+                    masked_by_position[key] = row_shape(row["text"])
+                else:
+                    masked_by_position[key] = mask_text(row["text"], extra_words)
 
         body_lines += len(body)
         for row in merge_rows(body):

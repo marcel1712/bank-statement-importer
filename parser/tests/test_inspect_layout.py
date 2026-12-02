@@ -87,6 +87,46 @@ def test_allow_unmasks_a_checked_word(statement, capsys):
     assert "Banco Ficticio S.A." in out
 
 
+def test_initials_are_masked_but_sa_stays(tmp_path, capsys):
+    path = tmp_path / "initials.pdf"
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    page.insert_text((40, 40), "Banco Ficticio S.A.", fontsize=12)
+    page.insert_text((40, 60), "Cliente J. R. Q. W. Inventada", fontsize=9)
+    page.insert_text((40, 80), "Codigo B12X", fontsize=9)
+    doc.save(path)
+    doc.close()
+
+    out = run(capsys, path)
+    assert "Banco *** S.A." in out
+    assert "Cliente * * * * ***" in out
+    for initial in ("J.", "R.", "Q.", "W.", "B99X"):
+        assert initial not in out
+
+
+def test_transaction_rows_in_header_zone_only_show_shape(tmp_path, capsys):
+    # the second page starts right away with transactions, like the real Itaú export
+    path = tmp_path / "continuation.pdf"
+    doc = pymupdf.open()
+    first = doc.new_page(width=595, height=842)
+    first.insert_text((40, 40), "Extrato de Conta Corrente", fontsize=12)
+    second = doc.new_page(width=595, height=842)
+    second.insert_text((40, 40), "05/11/2026", fontsize=9)
+    second.insert_text((100, 40), "PAGAMENTO DE TARIFA", fontsize=9)
+    second.insert_text((100, 51), "CONTA CORRENTE", fontsize=9)
+    second.insert_text((470, 40), "-12,00", fontsize=9)
+    doc.save(path)
+    doc.close()
+
+    out = run(capsys, path)
+    assert "<date> <text> <money>" in out
+    assert "<text>" in out
+    # these words are in the layout vocabulary, so only the shape rule hides them here
+    assert "PAGAMENTO DE TARIFA" not in out
+    assert "CONTA CORRENTE" not in out
+    assert "Extrato de Conta Corrente" in out
+
+
 def test_invalid_and_encrypted_files(tmp_path, capsys):
     bad = tmp_path / "bad.pdf"
     bad.write_bytes(b"not a pdf at all")

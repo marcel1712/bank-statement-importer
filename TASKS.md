@@ -85,7 +85,7 @@ python -m parser.index --help
 python -m parser.tools.inspect_layout parser/samples/exstatement.pdf
 ```
 
-### [ ] T02b. Máscara de letras soltas no inspector
+### [x] T02b. Máscara de letras soltas no inspector
 **Objetivo.** Parar de vazar iniciais de nomes (como `M. O. D. J.`), que hoje passam porque letra solta não é mascarada.
 **Arquivos.** `parser/tools/inspect_layout.py`, `parser/tests/test_inspect_layout.py`
 - letra solta vira `*`, com exceção de padrões fixos como `S.A.` e `R$`
