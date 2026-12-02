@@ -311,12 +311,13 @@ pytest parser/tests/test_samples.py
 **Pronto quando.** Cada status do contrato gera um dicionário com as chaves certas.
 **Como verificar.** `pytest parser/tests/test_result.py`
 
-### [ ] T20. CLI
+### [x] T20. CLI
 **Objetivo.** `python -m parser.index arquivo.pdf` imprime um único JSON e usa os exit codes do contrato.
 **Arquivos.** `parser/index.py`, criar `parser/log.py`, `parser/tests/test_cli.py`
 - JSON com ordem fixa de chaves, UTF-8 e quebra de linha no fim
 - exit 0 com status conhecido, exit 1 só para bug
 - log no stderr só com status, páginas, banco e tempo
+- uma linha de log `chave=valor` com campos de uma lista fechada. Em bug, só o tipo da exceção e o arquivo e linha do nosso código, nunca a mensagem, que pode ter o caminho ou texto do PDF
 **Pronto quando.** Teste roda a CLI num subprocesso e confere stdout, stderr e exit code.
 **Como verificar.**
 ```bash
