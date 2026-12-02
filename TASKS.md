@@ -286,9 +286,12 @@ pytest parser/tests/test_samples.py
 **Pronto quando.** Os dois lançamentos idênticos do `itau_v1.pdf` saem com `occurrence` 1 e 2, e lançamentos diferentes ficam com 1.
 **Como verificar.** `pytest parser/tests/test_normalize.py -k occurrence`
 
-### [ ] T18. Conferência de saldo
+### [x] T18. Conferência de saldo
 **Objetivo.** Calcular `balances.check` com `Decimal`.
 **Arquivos.** criar `parser/balances.py`, `parser/tests/test_balances.py`
+- saldo final vem do rótulo de fechamento do perfil e, sem ele, do último saldo do dia
+- saldos podem ser negativos (conta no cheque especial), só o `amount` dos lançamentos é sempre positivo
+- o Itaú v1 real dá `ok`
 **Pronto quando.** Testes de `ok`, `mismatch` e `unavailable`.
 **Como verificar.** `pytest parser/tests/test_balances.py`
 
