@@ -182,11 +182,14 @@ pytest parser/tests/test_samples.py
 
 ## Bloco C. Identificação de banco e versão
 
-### [ ] T09. Base dos detectores e pesos
+### [x] T09. Base dos detectores e pesos
 **Objetivo.** Definir o resultado de um detector e os pesos de cada tipo de evidência num lugar só.
 **Arquivos.** `parser/score/base.py`, `parser/tests/score/test_base.py`
 - `DetectorResult` com banco, versão, pontuação de 0 a 1 e as regras que casaram
 - pesos fixos. Fonte, títulos de colunas, cabeçalho confiável e rodapé valem muito. Formato de conta vale médio. `producer` vale pouco. Corpo vale quase nada
+- regras combinam como `1 − Π(1 − peso)`. Corpo, `producer` e conta no corpo contam uma vez só
+- `Detector` com regras do banco e regras por versão. A versão só é escolhida se as regras dela sozinhas passarem de 0,25, senão fica `None` (vira `unsupported_version` na T12)
+- `MIN_SCORE = 0.50`
 **Pronto quando.** Texto no corpo sozinho nunca passa do limite mínimo de pontuação, e `producer` sozinho também não.
 **Como verificar.** `pytest parser/tests/score/test_base.py`
 
