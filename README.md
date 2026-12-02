@@ -2,21 +2,23 @@
 
 Parser de extratos bancários em PDF, escrito em Python.
 
-Ele lê um extrato, identifica o banco e a versão do layout, extrai conta,
-período, saldos e lançamentos e devolve um JSON. Quem consome esse JSON é um
+Ele lê um extrato, identifica o banco e a versão do layout, extrai agência, conta,
+período, saldos e lançamentos e devolve um único JSON. Quem consome esse JSON é um
 serviço em C# / .NET 10 que fica em outro repositório. Os dois conversam só pelo
-contrato em [`docs/contrato-parser.md`](docs/contrato-parser.md), primeiro pela
-CLI e depois por fila RabbitMQ.
+contrato em [`docs/contrato-parser.md`](docs/contrato-parser.md), hoje pela CLI e
+depois por fila RabbitMQ.
 
-O parser não acessa banco de dados, não decide o que é duplicado e não sabe nada
-de usuários. Tudo roda localmente, sem IA nem serviço externo.
+O parser não acessa banco de dados, não decide o que é duplicado e não sabe nada de
+usuários. Persistência, chave de duplicidade e auditoria ficam no C#. Tudo roda
+localmente, sem IA nem serviço externo, porque extrato é dado sensível.
 
-O plano de implementação está em [`TASKS.md`](TASKS.md).
+O plano de implementação, as decisões tomadas e a estrutura dos layouts reais estão
+em [`TASKS.md`](TASKS.md).
 
 ## Requisitos
 
 - Python 3.10
-- Dependências com versão fixa em `requirements.txt`
+- Dependências com versão fixa em [`requirements.txt`](requirements.txt) (PyMuPDF e pytest)
 
 ## Instalação
 
@@ -26,15 +28,125 @@ python3.10 -m venv .venv
 pip install -r requirements.txt
 ```
 
-## Uso
+Todos os comandos abaixo rodam a partir da raiz do repositório.
 
-Rode sempre a partir da raiz do repositório.
+## Uso
 
 ```bash
 python -m parser.index caminho/do/extrato.pdf
 ```
 
-A saída é um único JSON no stdout, no formato de `docs/contrato-parser.md`.
+- O stdout recebe **um único JSON** no formato do contrato, em UTF-8, com indentação
+  de 2 espaços e quebra de linha no fim. O mesmo PDF gera sempre os mesmos bytes.
+- O exit code é `0` sempre que o JSON foi produzido, inclusive com status de erro
+  conhecido, e `1` só em bug ou arquivo inexistente.
+- O stderr recebe uma linha `chave=valor` com status, páginas, banco, versão,
+  pontuação e tempo. Nunca descrição, valor, nome, agência ou conta.
+
+Exemplo com o PDF sintético do Itaú:
+
+```bash
+python -m parser.index parser/samples/itau_v1.pdf
+```
+
+```json
+{
+  "schemaVersion": "1.0",
+  "parserVersion": "0.1.0",
+  "status": "success",
+  "error": null,
+  "file": { "sha256": "4ee53d98...", "pages": 3 },
+  "bank": { "code": "itau", "layoutVersion": "v1", "score": 0.66,
+            "runnerUp": { "code": "nubank", "score": 0.05 } },
+  "account": { "agency": "1234", "number": "5678901-2" },
+  "period": { "start": "2026-11-01", "end": "2026-11-30" },
+  "balances": { "opening": "15000.00", "closing": "25563.92", "check": "ok" },
+  "transactions": [
+    { "index": 0, "page": 1, "date": "2026-11-03", "description": "PIX RECEBIDO",
+      "normalizedDescription": "PIX RECEBIDO", "amount": "850.00", "type": "credit",
+      "occurrence": 1 }
+  ]
+}
+```
+
+O exemplo foi encurtado. A saída completa está em
+[`parser/samples/itau_v1.expected.json`](parser/samples/itau_v1.expected.json).
+
+### Status
+
+| Status | Quando |
+|---|---|
+| `success` | banco, versão e perfil de extração conhecidos |
+| `unknown_bank` | nenhum detector passou de 0,50 ou o primeiro não abriu 0,25 de margem para o segundo. `bank` vem `null` |
+| `unsupported_version` | o banco foi reconhecido, mas a versão não tem perfil de extração, ou a conta ou o período não foram achados nas regiões do perfil. `bank` vem preenchido |
+| `no_text_layer` | PDF sem texto em nenhuma página, provavelmente escaneado |
+| `encrypted` | PDF com senha |
+| `invalid_pdf` | arquivo que não é PDF, vazio ou cortado |
+
+Fora do `success`, as chaves `bank`, `account`, `period`, `balances` e `transactions`
+podem vir `null`, mas estão sempre presentes.
+
+## Como funciona
+
+O parser trabalha em duas fases. A primeira olha só a estrutura do PDF e a segunda lê
+só as regiões que o perfil do layout permite.
+
+### Fase 1, identificação
+
+1. **Leitura** ([`reader.py`](parser/reader.py)). Abre o PDF, transforma falhas de
+   arquivo em status e separa as linhas em cabeçalho, corpo e rodapé.
+2. **Zonas confiáveis.** O cabeçalho confiável é o que se repete em todas as páginas ou
+   fica acima da tabela na página 1. Qualquer linha com data ou valor vai para o corpo,
+   em qualquer posição. Assim uma descrição de PIX no topo de uma página nunca vira
+   cabeçalho.
+3. **Evidências** ([`features.py`](parser/features.py)). Metadados, nomes de fontes,
+   textos de cabeçalho e rodapé, títulos das colunas e o formato da linha de agência e
+   conta (`agencia 9999 conta 9999999-9`). Todo dígito vira `9` e todo valor vira
+   `<money>`, então os detectores nunca veem números reais.
+4. **Detectores** ([`score/`](parser/score/)). Um por banco, com uma versão por arquivo.
+   Cada regra tem o peso do tipo de evidência:
+
+   | Evidência | Peso |
+   |---|---|
+   | fonte, linha de títulos das colunas | 0,40 |
+   | cabeçalho e rodapé confiáveis | 0,30 |
+   | metadados `creator` e `title` | 0,25 |
+   | formato da conta | 0,20 |
+   | `producer` | 0,05 |
+   | texto do corpo | 0,02 |
+
+   As regras se combinam como `1 − Π(1 − peso)`. Corpo e `producer` contam uma vez só,
+   então um extrato cheio de descrições com o nome de outro banco continua valendo 0,02.
+5. **Classificador** ([`classify.py`](parser/classify.py)). Escolhe o primeiro colocado
+   só se ele passar de 0,50 e abrir 0,25 de margem para o segundo. Na dúvida, devolve
+   `unknown_bank`. Errar dizendo "não sei" é melhor do que errar o banco.
+
+Há um teste para a armadilha clássica. Um extrato do Nubank com
+`PIX itau.com.br/empresas` no meio da página e no topo da página 2 é classificado como
+Nubank, e um extrato do Itaú com `nubank.com.br` numa descrição é classificado como Itaú.
+
+### Fase 2, extração guiada pelo perfil
+
+1. **Perfil** ([`profiles/`](parser/profiles/)). Diz em pontos quais regiões podem ser
+   lidas. No Itaú v1 são a linha da conta (só o lado direito, sem o nome do cliente), a
+   linha do período e as colunas de data, descrição, valor e saldo. As colunas Razão
+   Social e CNPJ/CPF, que são de terceiros, ficam fora de qualquer região e nunca são lidas.
+2. **Extração** ([`extract.py`](parser/extract.py)). Toda leitura usa `get_text` com
+   `clip` igual a uma região do perfil. Uma linha da tabela começa numa célula de data
+   com valor ou saldo na mesma altura, e cada linha de descrição vai para a data mais
+   próxima.
+3. **Normalização** ([`normalize.py`](parser/normalize.py)). Datas em ISO, valores
+   positivos em string com ponto e duas casas (`Decimal`, nunca `float`), tipo `credit`
+   ou `debit` e descrição normalizada em maiúsculas, sem acento.
+4. **`occurrence`.** Lançamentos iguais no mesmo extrato (mesma data, valor, tipo e
+   descrição normalizada) recebem 1, 2, 3 na ordem do PDF. É isso que permite ao C#
+   separar duas compras idênticas no mesmo dia de um extrato enviado duas vezes.
+5. **Conferência de saldo** ([`balances.py`](parser/balances.py)). Saldo inicial mais
+   créditos menos débitos tem que dar o saldo final (`ok`). Se não der, é `mismatch`, e o
+   C# manda a importação para revisão humana.
+
+[`pipeline.py`](parser/pipeline.py) encadeia tudo, e [`result.py`](parser/result.py)
+monta o JSON na ordem do contrato.
 
 ## Testes
 
@@ -42,34 +154,100 @@ A saída é um único JSON no stdout, no formato de `docs/contrato-parser.md`.
 pytest
 ```
 
+Os testes cobrem cada módulo e terminam nos golden files. Para cada PDF sintético, a
+CLI roda num subprocesso e o stdout tem que ser **igual byte a byte** ao
+`*.expected.json` ao lado do PDF. Esses arquivos são montados a partir dos dados que o
+gerador escreveu no PDF, e não a partir da saída do parser. Assim um bug do parser
+aparece como diferença.
+
+## PDFs sintéticos
+
+Os testes usam só PDFs fictícios em [`parser/samples/`](parser/samples/), com nomes,
+contas e valores inventados. Eles copiam apenas a estrutura dos layouts reais: títulos,
+posições das colunas, formato da conta e metadados.
+
+```bash
+python -m parser.samples.generate
+```
+
+O comando regrava os PDFs e os `*.expected.json`. O mesmo comando gera sempre os mesmos
+bytes, com uma exceção. O `encrypted.pdf` só é criado quando não existe, porque a
+criptografia sorteia um vetor de inicialização a cada execução.
+
+| PDF | Para que serve |
+|---|---|
+| `itau_v1.pdf` | caso completo de sucesso, com compra repetida, descrição longa e `nubank.com.br` no topo da página 2 |
+| `itau_v2.pdf` | Itaú extrato mensal, só identificação |
+| `nubank_v1.pdf` | Nubank com a armadilha `PIX itau.com.br/empresas` |
+| `unknown_bank.pdf`, `ambiguous.pdf` | banco sem detector e sinais fracos de dois bancos |
+| `scanned.pdf`, `encrypted.pdf`, `invalid.pdf` | falhas de arquivo |
+
+## Calibrar um layout real
+
+Extratos reais ficam em `pdf/` e nunca entram no Git nem nos testes. Para descobrir a
+estrutura de um layout novo sem expor o conteúdo, use o inspetor:
+
+```bash
+python -m parser.tools.inspect_layout pdf/<banco>/<arquivo>.pdf
+```
+
+Ele imprime só a estrutura: metadados técnicos, fontes, tamanho da página, linhas de
+cabeçalho e rodapé, linhas repetidas, títulos das colunas e posições das colunas do
+corpo. Todo dígito vira `9`, valores viram `<money>`, iniciais e palavras fora do
+vocabulário de layout viram `*` e `***`, e linhas de lançamento mostram só o formato
+(`<date> <text> <money>`). Mesmo assim, revise a saída antes de compartilhar.
+
+## Adicionar um banco ou uma versão
+
+1. Rode o inspetor no PDF real e anote as fontes, os títulos das colunas, o formato da
+   conta e os textos fixos de cabeçalho e rodapé.
+2. Crie as regras em `parser/score/<banco>/<versão>.py` e registre o detector em
+   `parser/classify.py`.
+3. Acrescente um PDF sintético com essa estrutura em `parser/samples/generate.py`.
+4. Para extrair, crie o perfil em `parser/profiles/<banco>_<versão>.py`, registre-o em
+   `parser/profiles/__init__.py` e acrescente o golden file em `EXPECTED`.
+
 ## Estrutura
 
 ```text
-docs/contrato-parser.md   Contrato entre o parser e o serviço em C#
+docs/contrato-parser.md     Contrato entre o parser e o serviço em C#
+TASKS.md                    Plano, decisões e estrutura dos layouts reais
 parser/
-  index.py                CLI que recebe o PDF e imprime o JSON
-  reader.py               Leitura do PDF, zonas e blocos repetidos
-  features.py             Evidências da fase de identificação
-  patterns.py             Regex de agência, conta, período, datas e valores
-  classify.py             Escolha do banco e versão, ou unknown_bank
-  score/                  Um detector por banco, uma versão por arquivo
-  study/                  Scripts de estudo
-  tests/                  Testes com pytest
-  samples/                Só PDFs sintéticos, com dados inventados
-pdf/                      Extratos reais (ignorado pelo Git)
+  index.py                  CLI, imprime o JSON e cuida dos exit codes
+  log.py                    Linha de log no stderr, com campos de uma lista fechada
+  pipeline.py               Encadeia leitura, identificação e extração
+  result.py                 Monta o JSON na ordem do contrato
+  status.py                 Códigos de status do contrato
+  reader.py                 Abre o PDF e separa as linhas em zonas
+  patterns.py               Datas, valores, períodos, agência e conta
+  features.py               Evidências mascaradas da fase 1
+  classify.py               Escolhe banco e versão, ou unknown_bank
+  score/                    Detectores. itau (v1, v2) e nubank (v1). bb e inter ainda vazios
+  profiles/                 Perfis de extração. itau_v1
+  extract.py                Lê conta, período e linhas pelas regiões do perfil
+  normalize.py              Campos do contrato e occurrence
+  balances.py               Saldo inicial, final e conferência
+  tools/inspect_layout.py   Inspetor de estrutura para PDFs reais
+  samples/                  PDFs sintéticos, gerador e golden files
+  study/                    Scripts de estudo com PyMuPDF
+  tests/                    Testes com pytest
+pdf/                        Extratos reais (ignorado pelo Git)
 ```
 
 ## Dados sensíveis
 
 - Extratos reais ficam em `pdf/`, que é ignorado pelo Git e nunca entra nos testes.
 - `parser/samples/` só tem PDFs fictícios gerados por script.
-- Logs e stderr nunca mostram descrição, valor, nome, agência ou conta.
-- Arquivos `*.txt` gerados e caches do Python são ignorados. O `requirements.txt` é exceção.
+- A fase 1 só trabalha com texto mascarado, e a fase 2 só lê as regiões do perfil.
+- Logs e stderr nunca mostram descrição, valor, nome, agência ou conta. Em caso de bug,
+  o log mostra só o tipo da exceção e o arquivo e a linha do código, nunca a mensagem.
+- Arquivos `*.txt` gerados e caches do Python são ignorados pelo Git. O
+  `requirements.txt` é exceção.
 
 ## Bancos
 
-- [ ] Itaú (identificação e extração)
-- [ ] Nubank (identificação)
+- [x] Itaú. Identificação das versões v1 ("Lançamentos") e v2 (extrato mensal), e extração da v1
+- [x] Nubank. Identificação da v1
 - [ ] Banco do Brasil (BB)
 - [ ] Inter
 - [ ] C6 Bank
@@ -91,3 +269,9 @@ pdf/                      Extratos reais (ignorado pelo Git)
 - [ ] Stone
 - [ ] Cora
 - [ ] Asaas
+
+## Próximos passos
+
+- Modo fila com RabbitMQ (`python -m parser.worker`), já descrito no contrato.
+- Detectores do BB e do Inter.
+- Extração do Itaú v2 (extrato mensal).
