@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.0",
+  "parserVersion": "0.1.0",
+  "status": "unknown_bank",
+  "error": {
+    "code": "unknown_bank",
+    "message": "bank could not be identified with a clear margin"
+  },
+  "file": {
+    "sha256": "ec34ff17a71036cf06d2f0fb28d46e98b91c0bbe67ebfcf4e61c28fe92522cec",
+    "pages": 1
+  },
+  "bank": null,
+  "account": null,
+  "period": null,
+  "balances": null,
+  "transactions": null
+}

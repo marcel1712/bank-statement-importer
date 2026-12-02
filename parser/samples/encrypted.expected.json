@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.0",
+  "parserVersion": "0.1.0",
+  "status": "encrypted",
+  "error": {
+    "code": "encrypted",
+    "message": "pdf is protected by a password"
+  },
+  "file": {
+    "sha256": "c8504a558af981fa2a72f63b23e98b0f07c7367250d784c455f5a8bc167e9e79",
+    "pages": 0
+  },
+  "bank": null,
+  "account": null,
+  "period": null,
+  "balances": null,
+  "transactions": null
+}

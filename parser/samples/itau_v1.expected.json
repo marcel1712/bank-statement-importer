@@ -1,0 +1,1014 @@
+{
+  "schemaVersion": "1.0",
+  "parserVersion": "0.1.0",
+  "status": "success",
+  "error": null,
+  "file": {
+    "sha256": "4ee53d98c9a58b789d19f6849460395414a96d835d111d60aef9f45a02a796f6",
+    "pages": 3
+  },
+  "bank": {
+    "code": "itau",
+    "layoutVersion": "v1",
+    "score": 0.66,
+    "runnerUp": {
+      "code": "nubank",
+      "score": 0.05
+    }
+  },
+  "account": {
+    "agency": "1234",
+    "number": "5678901-2"
+  },
+  "period": {
+    "start": "2026-11-01",
+    "end": "2026-11-30"
+  },
+  "balances": {
+    "opening": "15000.00",
+    "closing": "25563.92",
+    "check": "ok"
+  },
+  "transactions": [
+    {
+      "index": 0,
+      "page": 1,
+      "date": "2026-11-03",
+      "description": "PIX RECEBIDO",
+      "normalizedDescription": "PIX RECEBIDO",
+      "amount": "850.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 1,
+      "page": 1,
+      "date": "2026-11-03",
+      "description": "PIX ENVIADO",
+      "normalizedDescription": "PIX ENVIADO",
+      "amount": "560.00",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 2,
+      "page": 1,
+      "date": "2026-11-03",
+      "description": "TED RECEBIDA",
+      "normalizedDescription": "TED RECEBIDA",
+      "amount": "2300.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 3,
+      "page": 1,
+      "date": "2026-11-03",
+      "description": "PAG BOLETO",
+      "normalizedDescription": "PAG BOLETO",
+      "amount": "389.90",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 4,
+      "page": 1,
+      "date": "2026-11-04",
+      "description": "PAG BOLETO",
+      "normalizedDescription": "PAG BOLETO",
+      "amount": "389.90",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 5,
+      "page": 1,
+      "date": "2026-11-04",
+      "description": "BOLETO RECEBIDO",
+      "normalizedDescription": "BOLETO RECEBIDO",
+      "amount": "412.37",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 6,
+      "page": 1,
+      "date": "2026-11-04",
+      "description": "DEBITO AUT AGUA",
+      "normalizedDescription": "DEBITO AUT AGUA",
+      "amount": "142.18",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 7,
+      "page": 1,
+      "date": "2026-11-04",
+      "description": "PIX RECEBIDO",
+      "normalizedDescription": "PIX RECEBIDO",
+      "amount": "120.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 8,
+      "page": 1,
+      "date": "2026-11-04",
+      "description": "PIX ENVIADO",
+      "normalizedDescription": "PIX ENVIADO",
+      "amount": "980.50",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 9,
+      "page": 1,
+      "date": "2026-11-05",
+      "description": "PIX RECEBIDO",
+      "normalizedDescription": "PIX RECEBIDO",
+      "amount": "120.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 10,
+      "page": 1,
+      "date": "2026-11-05",
+      "description": "PIX ENVIADO",
+      "normalizedDescription": "PIX ENVIADO",
+      "amount": "980.50",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 11,
+      "page": 1,
+      "date": "2026-11-05",
+      "description": "RENDIMENTOS APLIC AUT",
+      "normalizedDescription": "RENDIMENTOS APLIC AUT",
+      "amount": "3.21",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 12,
+      "page": 1,
+      "date": "2026-11-05",
+      "description": "CARTAO DEBITO POSTO",
+      "normalizedDescription": "CARTAO DEBITO POSTO",
+      "amount": "215.00",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 13,
+      "page": 1,
+      "date": "2026-11-05",
+      "description": "PIX RECEBIDO",
+      "normalizedDescription": "PIX RECEBIDO",
+      "amount": "850.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 14,
+      "page": 1,
+      "date": "2026-11-05",
+      "description": "PIX ENVIADO",
+      "normalizedDescription": "PIX ENVIADO",
+      "amount": "560.00",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 15,
+      "page": 1,
+      "date": "2026-11-05",
+      "description": "PIX ENVIADO",
+      "normalizedDescription": "PIX ENVIADO",
+      "amount": "45.00",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 16,
+      "page": 1,
+      "date": "2026-11-05",
+      "description": "PIX ENVIADO",
+      "normalizedDescription": "PIX ENVIADO",
+      "amount": "45.00",
+      "type": "debit",
+      "occurrence": 2
+    },
+    {
+      "index": 17,
+      "page": 1,
+      "date": "2026-11-06",
+      "description": "CARTAO DEBITO POSTO",
+      "normalizedDescription": "CARTAO DEBITO POSTO",
+      "amount": "215.00",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 18,
+      "page": 1,
+      "date": "2026-11-06",
+      "description": "PIX RECEBIDO",
+      "normalizedDescription": "PIX RECEBIDO",
+      "amount": "850.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 19,
+      "page": 1,
+      "date": "2026-11-06",
+      "description": "PIX ENVIADO",
+      "normalizedDescription": "PIX ENVIADO",
+      "amount": "560.00",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 20,
+      "page": 1,
+      "date": "2026-11-06",
+      "description": "TED RECEBIDA",
+      "normalizedDescription": "TED RECEBIDA",
+      "amount": "2300.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 21,
+      "page": 1,
+      "date": "2026-11-09",
+      "description": "TED RECEBIDA",
+      "normalizedDescription": "TED RECEBIDA",
+      "amount": "2300.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 22,
+      "page": 1,
+      "date": "2026-11-09",
+      "description": "PAG BOLETO",
+      "normalizedDescription": "PAG BOLETO",
+      "amount": "389.90",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 23,
+      "page": 1,
+      "date": "2026-11-09",
+      "description": "BOLETO RECEBIDO",
+      "normalizedDescription": "BOLETO RECEBIDO",
+      "amount": "412.37",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 24,
+      "page": 1,
+      "date": "2026-11-09",
+      "description": "DEBITO AUT AGUA",
+      "normalizedDescription": "DEBITO AUT AGUA",
+      "amount": "142.18",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 25,
+      "page": 1,
+      "date": "2026-11-09",
+      "description": "PIX RECEBIDO",
+      "normalizedDescription": "PIX RECEBIDO",
+      "amount": "120.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 26,
+      "page": 1,
+      "date": "2026-11-10",
+      "description": "DEBITO AUT AGUA",
+      "normalizedDescription": "DEBITO AUT AGUA",
+      "amount": "142.18",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 27,
+      "page": 1,
+      "date": "2026-11-10",
+      "description": "PIX RECEBIDO",
+      "normalizedDescription": "PIX RECEBIDO",
+      "amount": "120.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 28,
+      "page": 1,
+      "date": "2026-11-10",
+      "description": "PIX ENVIADO",
+      "normalizedDescription": "PIX ENVIADO",
+      "amount": "980.50",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 29,
+      "page": 1,
+      "date": "2026-11-10",
+      "description": "RENDIMENTOS APLIC AUT",
+      "normalizedDescription": "RENDIMENTOS APLIC AUT",
+      "amount": "3.21",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 30,
+      "page": 1,
+      "date": "2026-11-10",
+      "description": "CARTAO DEBITO POSTO",
+      "normalizedDescription": "CARTAO DEBITO POSTO",
+      "amount": "215.00",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 31,
+      "page": 1,
+      "date": "2026-11-10",
+      "description": "PIX RECEBIDO",
+      "normalizedDescription": "PIX RECEBIDO",
+      "amount": "850.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 32,
+      "page": 1,
+      "date": "2026-11-11",
+      "description": "RENDIMENTOS APLIC AUT",
+      "normalizedDescription": "RENDIMENTOS APLIC AUT",
+      "amount": "3.21",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 33,
+      "page": 1,
+      "date": "2026-11-11",
+      "description": "PAGAMENTO DE BOLETO FORNECEDOR DE EMBALAGENS ESPERANCA",
+      "normalizedDescription": "PAGAMENTO DE BOLETO FORNECEDOR DE EMBALAGENS ESPERANCA",
+      "amount": "1275.40",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 34,
+      "page": 1,
+      "date": "2026-11-11",
+      "description": "CARTAO DEBITO POSTO",
+      "normalizedDescription": "CARTAO DEBITO POSTO",
+      "amount": "215.00",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 35,
+      "page": 1,
+      "date": "2026-11-11",
+      "description": "PIX RECEBIDO",
+      "normalizedDescription": "PIX RECEBIDO",
+      "amount": "850.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 36,
+      "page": 1,
+      "date": "2026-11-11",
+      "description": "PIX ENVIADO",
+      "normalizedDescription": "PIX ENVIADO",
+      "amount": "560.00",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 37,
+      "page": 2,
+      "date": "2026-11-12",
+      "description": "PIX RECEBIDO nubank.com.br",
+      "normalizedDescription": "PIX RECEBIDO NUBANK.COM.BR",
+      "amount": "230.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 38,
+      "page": 2,
+      "date": "2026-11-12",
+      "description": "PIX ENVIADO",
+      "normalizedDescription": "PIX ENVIADO",
+      "amount": "560.00",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 39,
+      "page": 2,
+      "date": "2026-11-12",
+      "description": "TED RECEBIDA",
+      "normalizedDescription": "TED RECEBIDA",
+      "amount": "2300.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 40,
+      "page": 2,
+      "date": "2026-11-12",
+      "description": "PAG BOLETO",
+      "normalizedDescription": "PAG BOLETO",
+      "amount": "389.90",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 41,
+      "page": 2,
+      "date": "2026-11-12",
+      "description": "BOLETO RECEBIDO",
+      "normalizedDescription": "BOLETO RECEBIDO",
+      "amount": "412.37",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 42,
+      "page": 2,
+      "date": "2026-11-12",
+      "description": "DEBITO AUT AGUA",
+      "normalizedDescription": "DEBITO AUT AGUA",
+      "amount": "142.18",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 43,
+      "page": 2,
+      "date": "2026-11-13",
+      "description": "BOLETO RECEBIDO",
+      "normalizedDescription": "BOLETO RECEBIDO",
+      "amount": "412.37",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 44,
+      "page": 2,
+      "date": "2026-11-13",
+      "description": "DEBITO AUT AGUA",
+      "normalizedDescription": "DEBITO AUT AGUA",
+      "amount": "142.18",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 45,
+      "page": 2,
+      "date": "2026-11-13",
+      "description": "PIX RECEBIDO",
+      "normalizedDescription": "PIX RECEBIDO",
+      "amount": "120.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 46,
+      "page": 2,
+      "date": "2026-11-13",
+      "description": "PIX ENVIADO",
+      "normalizedDescription": "PIX ENVIADO",
+      "amount": "980.50",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 47,
+      "page": 2,
+      "date": "2026-11-13",
+      "description": "RENDIMENTOS APLIC AUT",
+      "normalizedDescription": "RENDIMENTOS APLIC AUT",
+      "amount": "3.21",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 48,
+      "page": 2,
+      "date": "2026-11-13",
+      "description": "CARTAO DEBITO POSTO",
+      "normalizedDescription": "CARTAO DEBITO POSTO",
+      "amount": "215.00",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 49,
+      "page": 2,
+      "date": "2026-11-16",
+      "description": "PIX ENVIADO",
+      "normalizedDescription": "PIX ENVIADO",
+      "amount": "980.50",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 50,
+      "page": 2,
+      "date": "2026-11-16",
+      "description": "RENDIMENTOS APLIC AUT",
+      "normalizedDescription": "RENDIMENTOS APLIC AUT",
+      "amount": "3.21",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 51,
+      "page": 2,
+      "date": "2026-11-16",
+      "description": "CARTAO DEBITO POSTO",
+      "normalizedDescription": "CARTAO DEBITO POSTO",
+      "amount": "215.00",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 52,
+      "page": 2,
+      "date": "2026-11-16",
+      "description": "PIX RECEBIDO",
+      "normalizedDescription": "PIX RECEBIDO",
+      "amount": "850.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 53,
+      "page": 2,
+      "date": "2026-11-17",
+      "description": "PIX RECEBIDO",
+      "normalizedDescription": "PIX RECEBIDO",
+      "amount": "850.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 54,
+      "page": 2,
+      "date": "2026-11-17",
+      "description": "PIX ENVIADO",
+      "normalizedDescription": "PIX ENVIADO",
+      "amount": "560.00",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 55,
+      "page": 2,
+      "date": "2026-11-17",
+      "description": "TED RECEBIDA",
+      "normalizedDescription": "TED RECEBIDA",
+      "amount": "2300.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 56,
+      "page": 2,
+      "date": "2026-11-17",
+      "description": "PAG BOLETO",
+      "normalizedDescription": "PAG BOLETO",
+      "amount": "389.90",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 57,
+      "page": 2,
+      "date": "2026-11-17",
+      "description": "BOLETO RECEBIDO",
+      "normalizedDescription": "BOLETO RECEBIDO",
+      "amount": "412.37",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 58,
+      "page": 2,
+      "date": "2026-11-18",
+      "description": "PAG BOLETO",
+      "normalizedDescription": "PAG BOLETO",
+      "amount": "389.90",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 59,
+      "page": 2,
+      "date": "2026-11-18",
+      "description": "BOLETO RECEBIDO",
+      "normalizedDescription": "BOLETO RECEBIDO",
+      "amount": "412.37",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 60,
+      "page": 2,
+      "date": "2026-11-18",
+      "description": "DEBITO AUT AGUA",
+      "normalizedDescription": "DEBITO AUT AGUA",
+      "amount": "142.18",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 61,
+      "page": 2,
+      "date": "2026-11-18",
+      "description": "PIX RECEBIDO",
+      "normalizedDescription": "PIX RECEBIDO",
+      "amount": "120.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 62,
+      "page": 2,
+      "date": "2026-11-18",
+      "description": "PIX ENVIADO",
+      "normalizedDescription": "PIX ENVIADO",
+      "amount": "980.50",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 63,
+      "page": 2,
+      "date": "2026-11-18",
+      "description": "RENDIMENTOS APLIC AUT",
+      "normalizedDescription": "RENDIMENTOS APLIC AUT",
+      "amount": "3.21",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 64,
+      "page": 2,
+      "date": "2026-11-19",
+      "description": "PIX RECEBIDO",
+      "normalizedDescription": "PIX RECEBIDO",
+      "amount": "120.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 65,
+      "page": 2,
+      "date": "2026-11-19",
+      "description": "PIX ENVIADO",
+      "normalizedDescription": "PIX ENVIADO",
+      "amount": "980.50",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 66,
+      "page": 2,
+      "date": "2026-11-19",
+      "description": "RENDIMENTOS APLIC AUT",
+      "normalizedDescription": "RENDIMENTOS APLIC AUT",
+      "amount": "3.21",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 67,
+      "page": 2,
+      "date": "2026-11-19",
+      "description": "CARTAO DEBITO POSTO",
+      "normalizedDescription": "CARTAO DEBITO POSTO",
+      "amount": "215.00",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 68,
+      "page": 2,
+      "date": "2026-11-23",
+      "description": "CARTAO DEBITO POSTO",
+      "normalizedDescription": "CARTAO DEBITO POSTO",
+      "amount": "215.00",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 69,
+      "page": 2,
+      "date": "2026-11-23",
+      "description": "PIX RECEBIDO",
+      "normalizedDescription": "PIX RECEBIDO",
+      "amount": "850.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 70,
+      "page": 2,
+      "date": "2026-11-23",
+      "description": "PIX ENVIADO",
+      "normalizedDescription": "PIX ENVIADO",
+      "amount": "560.00",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 71,
+      "page": 2,
+      "date": "2026-11-23",
+      "description": "TED RECEBIDA",
+      "normalizedDescription": "TED RECEBIDA",
+      "amount": "2300.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 72,
+      "page": 2,
+      "date": "2026-11-23",
+      "description": "PAG BOLETO",
+      "normalizedDescription": "PAG BOLETO",
+      "amount": "389.90",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 73,
+      "page": 2,
+      "date": "2026-11-24",
+      "description": "TED RECEBIDA",
+      "normalizedDescription": "TED RECEBIDA",
+      "amount": "2300.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 74,
+      "page": 2,
+      "date": "2026-11-24",
+      "description": "PAG BOLETO",
+      "normalizedDescription": "PAG BOLETO",
+      "amount": "389.90",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 75,
+      "page": 2,
+      "date": "2026-11-24",
+      "description": "BOLETO RECEBIDO",
+      "normalizedDescription": "BOLETO RECEBIDO",
+      "amount": "412.37",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 76,
+      "page": 2,
+      "date": "2026-11-24",
+      "description": "DEBITO AUT AGUA",
+      "normalizedDescription": "DEBITO AUT AGUA",
+      "amount": "142.18",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 77,
+      "page": 2,
+      "date": "2026-11-24",
+      "description": "PIX RECEBIDO",
+      "normalizedDescription": "PIX RECEBIDO",
+      "amount": "120.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 78,
+      "page": 2,
+      "date": "2026-11-24",
+      "description": "PIX ENVIADO",
+      "normalizedDescription": "PIX ENVIADO",
+      "amount": "980.50",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 79,
+      "page": 2,
+      "date": "2026-11-25",
+      "description": "DEBITO AUT AGUA",
+      "normalizedDescription": "DEBITO AUT AGUA",
+      "amount": "142.18",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 80,
+      "page": 2,
+      "date": "2026-11-25",
+      "description": "PIX RECEBIDO",
+      "normalizedDescription": "PIX RECEBIDO",
+      "amount": "120.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 81,
+      "page": 2,
+      "date": "2026-11-25",
+      "description": "PIX ENVIADO",
+      "normalizedDescription": "PIX ENVIADO",
+      "amount": "980.50",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 82,
+      "page": 2,
+      "date": "2026-11-25",
+      "description": "RENDIMENTOS APLIC AUT",
+      "normalizedDescription": "RENDIMENTOS APLIC AUT",
+      "amount": "3.21",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 83,
+      "page": 2,
+      "date": "2026-11-26",
+      "description": "RENDIMENTOS APLIC AUT",
+      "normalizedDescription": "RENDIMENTOS APLIC AUT",
+      "amount": "3.21",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 84,
+      "page": 2,
+      "date": "2026-11-26",
+      "description": "CARTAO DEBITO POSTO",
+      "normalizedDescription": "CARTAO DEBITO POSTO",
+      "amount": "215.00",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 85,
+      "page": 2,
+      "date": "2026-11-26",
+      "description": "PIX RECEBIDO",
+      "normalizedDescription": "PIX RECEBIDO",
+      "amount": "850.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 86,
+      "page": 2,
+      "date": "2026-11-26",
+      "description": "PIX ENVIADO",
+      "normalizedDescription": "PIX ENVIADO",
+      "amount": "560.00",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 87,
+      "page": 2,
+      "date": "2026-11-26",
+      "description": "TED RECEBIDA",
+      "normalizedDescription": "TED RECEBIDA",
+      "amount": "2300.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 88,
+      "page": 2,
+      "date": "2026-11-27",
+      "description": "PIX ENVIADO",
+      "normalizedDescription": "PIX ENVIADO",
+      "amount": "560.00",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 89,
+      "page": 3,
+      "date": "2026-11-27",
+      "description": "TED RECEBIDA",
+      "normalizedDescription": "TED RECEBIDA",
+      "amount": "2300.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 90,
+      "page": 3,
+      "date": "2026-11-27",
+      "description": "PAG BOLETO",
+      "normalizedDescription": "PAG BOLETO",
+      "amount": "389.90",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 91,
+      "page": 3,
+      "date": "2026-11-27",
+      "description": "BOLETO RECEBIDO",
+      "normalizedDescription": "BOLETO RECEBIDO",
+      "amount": "412.37",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 92,
+      "page": 3,
+      "date": "2026-11-27",
+      "description": "DEBITO AUT AGUA",
+      "normalizedDescription": "DEBITO AUT AGUA",
+      "amount": "142.18",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 93,
+      "page": 3,
+      "date": "2026-11-27",
+      "description": "PIX RECEBIDO",
+      "normalizedDescription": "PIX RECEBIDO",
+      "amount": "120.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 94,
+      "page": 3,
+      "date": "2026-11-30",
+      "description": "BOLETO RECEBIDO",
+      "normalizedDescription": "BOLETO RECEBIDO",
+      "amount": "412.37",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 95,
+      "page": 3,
+      "date": "2026-11-30",
+      "description": "DEBITO AUT AGUA",
+      "normalizedDescription": "DEBITO AUT AGUA",
+      "amount": "142.18",
+      "type": "debit",
+      "occurrence": 1
+    },
+    {
+      "index": 96,
+      "page": 3,
+      "date": "2026-11-30",
+      "description": "PIX RECEBIDO",
+      "normalizedDescription": "PIX RECEBIDO",
+      "amount": "120.00",
+      "type": "credit",
+      "occurrence": 1
+    },
+    {
+      "index": 97,
+      "page": 3,
+      "date": "2026-11-30",
+      "description": "PIX ENVIADO",
+      "normalizedDescription": "PIX ENVIADO",
+      "amount": "980.50",
+      "type": "debit",
+      "occurrence": 1
+    }
+  ]
+}
