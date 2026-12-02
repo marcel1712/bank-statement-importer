@@ -77,6 +77,8 @@ FEATURES = Features(
     (base.metadata("creator", "eStatements"), False),
     (base.header("Extrato Mensal"), True),
     (base.header("nubank"), False),
+    (base.header_line("extrato mensal"), True),
+    (base.header_line("extrato"), False),
     (base.footer("ouvidoria@nubank.com.br"), True),
     (base.column_titles("Data Lançamentos Razão Social CNPJ/CPF Valor (R$) Saldo (R$)"), True),
     (base.column_titles("Data Lançamentos Valor (R$) Saldo (R$)"), False),
