@@ -93,10 +93,10 @@ python -m parser.tools.inspect_layout parser/samples/exstatement.pdf
 **Pronto quando.** Teste com um nome em iniciais inventadas não encontra as iniciais na saída, e `S.A.` continua aparecendo.
 **Como verificar.** `pytest parser/tests/test_inspect_layout.py`
 
-### [ ] T03. Gerador do PDF sintético Itaú v1 ("Lançamentos")
+### [x] T03. Gerador do PDF sintético Itaú v1 ("Lançamentos")
 **Objetivo.** Criar um PDF fictício e determinístico com a estrutura do Itaú v1 descrita na referência acima.
 **Arquivos.** criar `parser/samples/__init__.py`, `parser/samples/generate.py`, o PDF gerado `parser/samples/itau_v1.pdf` e `parser/tests/test_samples.py`
-- metadados `producer=openhtmltopdf.com` e `title=Lançamentos`, sem datas de criação para o hash ficar estável
+- metadados `producer=openhtmltopdf.com` e `title=Lançamentos`, com data de criação fixa e sem novo `/ID` para o hash ficar estável
 - página 1 com empresa e CNPJ inventados, `Agência 9999 Conta 9999999-9` inventados e a linha de títulos das colunas
 - 3 páginas, continuação começando direto com lançamentos, bloco de SAC e Ouvidoria só no fim
 - colunas nas posições aproximadas da referência, valor com sinal alinhado à direita
