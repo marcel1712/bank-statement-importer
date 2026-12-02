@@ -202,9 +202,12 @@ pytest parser/tests/test_samples.py
 **Pronto quando.** `itau_v1.pdf` dá itaú v1, `itau_v2.pdf` dá itaú v2, Nubank e unknown dão pontuação baixa. `Features` montado à mão com a fonte `ItauDisplay-Regular` sobe a pontuação do v1.
 **Como verificar.** `pytest parser/tests/score/test_itau.py`
 
-### [ ] T11. Detector Nubank (só identificação)
+### [x] T11. Detector Nubank (só identificação)
 **Objetivo.** Reconhecer o Nubank v1, que é o que o teste da armadilha do PIX precisa.
 **Arquivos.** `parser/score/nubank/__init__.py`, `parser/score/nubank/v1.py`, `parser/tests/score/test_nubank.py`
+- regras do banco, fonte `Graphik` e `ouvidoria@nubank.com.br` no rodapé confiável
+- regras da v1, `producer`, formato da conta e `Extrato gerado dia` no rodapé
+- nos PDFs reais o Nubank deu 0,78 na v1, o Itaú v1 deu 0,05 e os outros bancos 0
 **Pronto quando.** `nubank_v1.pdf` é reconhecido como nubank v1 e fica baixo no detector do Itaú, e o Itaú fica baixo no detector do Nubank, mesmo com o `producer` igual. `Features` montado à mão com fontes `Graphik` sobe a pontuação do Nubank.
 **Como verificar.** `pytest parser/tests/score/`
 
