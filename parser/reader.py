@@ -63,7 +63,11 @@ def has_text(doc: pymupdf.Document) -> bool:
 
 def open_pdf(path) -> OpenedPdf:
     # a missing file is a problem of whoever called us, so it stays an exception
-    data = Path(path).read_bytes()
+    return open_bytes(Path(path).read_bytes())
+
+
+def open_bytes(data: bytes) -> OpenedPdf:
+    # the worker gets the pdf from storage as bytes, it never touches the disk
     sha256 = hashlib.sha256(data).hexdigest()
 
     try:

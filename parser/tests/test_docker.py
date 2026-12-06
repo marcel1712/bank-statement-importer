@@ -32,8 +32,9 @@ def test_dockerignore_lets_in_only_what_the_image_needs():
     assert {line for line in instructions(".dockerignore") if line.startswith("!")} == {"!requirements.txt", "!parser"}
 
 
-def test_compose_mounts_the_uploads_read_only():
+def test_compose_reads_the_pdfs_from_s3_without_a_volume():
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-    assert "- uploads:/data/uploads:ro" in compose
+    assert "S3_BUCKET:" in compose
+    assert "volumes:" not in compose
     assert "condition: service_healthy" in compose
     assert "restart: unless-stopped" in compose

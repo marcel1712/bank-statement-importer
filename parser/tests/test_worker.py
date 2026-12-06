@@ -1,3 +1,4 @@
+import hashlib
 import json
 import socket
 import uuid
@@ -31,10 +32,35 @@ class FakeChannel:
         self.calls.append(("nack", delivery_tag, requeue))
 
 
+class MemoryStore:
+    # stands in for S3, a missing key raises like a missing object does
+    def __init__(self, files):
+        self.files = files
+        self.fetched = []
+
+    def fetch(self, key):
+        self.fetched.append(key)
+        if key not in self.files:
+            raise FileNotFoundError("object not found")
+        return self.files[key]
+
+
+def key_of(name):
+    data = (generate.SAMPLES_DIR / name).read_bytes()
+    return f"uploads/{hashlib.sha256(data).hexdigest()}.pdf"
+
+
+def sample_store():
+    return MemoryStore({key_of(p.name): p.read_bytes() for p in generate.SAMPLES_DIR.glob("*.pdf")})
+
+
+MISSING_KEY = "uploads/" + "1" * 64 + ".pdf"
+
+
 def message(name="itau_v1.pdf", **changes):
     body = {
         "importId": "4f1c2a9e-0000-4000-8000-000000000001",
-        "filePath": str(generate.SAMPLES_DIR / name),
+        "storageKey": key_of(name),
         "sha256": "0" * 64,
         "correlationId": "9b7e6d5c-0000-4000-8000-000000000002",
     }
@@ -42,9 +68,9 @@ def message(name="itau_v1.pdf", **changes):
     return json.dumps(body).encode("utf-8")
 
 
-def deliver(body, channel=None, parse=None):
+def deliver(body, channel=None, parse=None, store=None):
     channel = channel or FakeChannel()
-    worker.on_message(channel, SimpleNamespace(delivery_tag=7), None, body, parse)
+    worker.on_message(channel, SimpleNamespace(delivery_tag=7), None, body, store or sample_store(), parse)
     return channel
 
 
@@ -54,7 +80,7 @@ def test_publishes_the_envelope_with_the_result_then_acks():
     [sent] = channel.published
     assert sent.routing_key == worker.PARSED_QUEUE
     reply = json.loads(sent.body)
-    assert list(reply) == ["importId", "filePath", "sha256", "correlationId", "result"]
+    assert list(reply) == ["importId", "storageKey", "sha256", "correlationId", "result"]
     assert reply["result"] == pipeline.parse(generate.SAMPLES_DIR / "itau_v1.pdf").result
     assert sent.properties.correlation_id == reply["correlationId"]
     assert sent.properties.delivery_mode == 2
@@ -88,24 +114,35 @@ def test_sha256_that_differs_is_published_as_is():
     b"\xff\xfe",
     b"[1, 2, 3]",
     json.dumps({"importId": "x", "sha256": "y", "correlationId": "z"}).encode(),
-    json.dumps({"importId": "x", "filePath": "", "sha256": "y", "correlationId": "z"}).encode(),
+    json.dumps({"importId": "x", "storageKey": "", "sha256": "y", "correlationId": "z"}).encode(),
+    message(storageKey="../../etc/passwd"),
+    message(storageKey="/data/uploads/" + "a" * 64 + ".pdf"),
+    message(storageKey="uploads/" + "A" * 64 + ".pdf"),
+    message(storageKey="outra-pasta/" + "a" * 64 + ".pdf"),
 ])
 def test_broken_message_goes_to_the_dead_letter_queue(body):
-    channel = deliver(body)
+    store = sample_store()
+    channel = deliver(body, store=store)
     assert channel.calls == [("nack", 7, False)]
     assert channel.published == []
+    # an invalid key never reaches the bucket
+    assert store.fetched == []
 
 
-def test_missing_file_goes_to_the_dead_letter_queue(tmp_path, capsys):
-    channel = deliver(message(filePath=str(tmp_path / "Extrato FULANO 1234.pdf")))
+def test_missing_object_goes_to_the_dead_letter_queue(capsys):
+    channel = deliver(message(storageKey=MISSING_KEY))
     assert channel.calls == [("nack", 7, False)]
-    err = capsys.readouterr().err
-    assert "error=FileNotFoundError" in err
-    assert "FULANO" not in err
+    assert "error=FileNotFoundError" in capsys.readouterr().err
+
+
+def test_pdf_is_read_from_the_key_in_the_message():
+    store = sample_store()
+    deliver(message("scanned.pdf"), store=store)
+    assert store.fetched == [key_of("scanned.pdf")]
 
 
 def test_bug_goes_to_the_dead_letter_queue_without_its_message(capsys):
-    def broken(path):
+    def broken(data):
         raise RuntimeError("PIX FULANO 1.234,56")
 
     channel = deliver(message(), parse=broken)
@@ -125,10 +162,10 @@ def test_failed_publish_is_never_acked_and_goes_back_to_the_queue(error):
     assert channel.calls == ["publish", ("nack", 7, True)]
 
 
-def test_correlation_id_on_every_log_line(capsys, tmp_path):
+def test_correlation_id_on_every_log_line(capsys):
     deliver(message())
     deliver(message("scanned.pdf"))
-    deliver(message(filePath=str(tmp_path / "missing.pdf")))
+    deliver(message(storageKey=MISSING_KEY))
     lines = capsys.readouterr().err.splitlines()
     assert len(lines) == 3
     assert all("correlation_id=9b7e6d5c-0000-4000-8000-000000000002" in line for line in lines)
@@ -193,9 +230,10 @@ def test_round_trip_with_a_real_broker():
         channel.basic_publish(exchange="", routing_key=worker.PARSE_QUEUE, body=b"broken")
 
         # the worker callback runs on what basic_get hands out, one message at a time
+        store = sample_store()
         for _ in range(2):
             method, properties, body = channel.basic_get(worker.PARSE_QUEUE)
-            worker.on_message(channel, method, properties, body)
+            worker.on_message(channel, method, properties, body, store)
 
         method, properties, body = channel.basic_get(worker.PARSED_QUEUE, auto_ack=True)
         reply = json.loads(body)
