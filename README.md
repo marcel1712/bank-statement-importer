@@ -116,20 +116,21 @@ Python 3.10 slim e rodando como usuário sem privilégios.
 - O `parser` só sobe depois que o RabbitMQ está saudável e tem `restart: unless-stopped`.
 - A URL do broker vem de `RABBITMQ_URL`, definida no
   [`docker-compose.yml`](docker-compose.yml).
-- Os PDFs chegam pelo volume `statement-uploads`, montado em `/data/uploads` somente para
-  leitura. Quem grava nele é o serviço em C#, usando o mesmo volume.
+- Os PDFs ficam no S3. O serviço em C# grava e o parser só lê, pela chave que vem na
+  mensagem. Configuração em `S3_BUCKET` e `S3_ENDPOINT_URL` (só para o emulador local).
+  O emulador de S3 sobe no compose do `statement-workflow`.
 - O [`.dockerignore`](.dockerignore) deixa entrar apenas `requirements.txt` e `parser/`, sem
   PDFs, `.txt` gerados, `.git`, `.venv` ou caches.
 
 ### Mensagens
 
-- A mensagem de entrada é `{ "importId", "filePath", "sha256", "correlationId" }`. A de
+- A mensagem de entrada é `{ "importId", "storageKey", "sha256", "correlationId" }`. A de
   saída é o mesmo envelope com o JSON do contrato em `result` e o `correlationId` também
   nas propriedades AMQP.
 - O `ack` só acontece depois que o broker confirma a publicação da resposta. Se a
   publicação falhar, a mensagem volta para a fila.
 - Uma mensagem que não dá para processar (JSON inválido, campo faltando, arquivo
-  inexistente ou bug) recebe `nack` sem requeue e vai para `statement.parse.dlq`.
+  inexistente no bucket, chave fora do padrão ou bug) recebe `nack` sem requeue e vai para `statement.parse.dlq`.
 - Se o `sha256` da mensagem for diferente do arquivo, o resultado é publicado assim
   mesmo e o C# compara com `result.file.sha256`.
 - A mesma mensagem pode chegar duas vezes. O parser não grava nada e é determinístico,

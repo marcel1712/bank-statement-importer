@@ -15,7 +15,7 @@ import time
 import pika
 import pika.exceptions
 
-from parser import log, pipeline
+from parser import log, pipeline, storage
 
 PARSE_QUEUE = "statement.parse"
 PARSED_QUEUE = "statement.parsed"
@@ -25,7 +25,7 @@ DEAD_LETTER_QUEUE = "statement.parse.dlq"
 DEFAULT_URL = "amqp://guest:guest@localhost:5672/%2F"
 
 # envelope fields in the order of the contract, the reply keeps them and adds result
-ENVELOPE = ("importId", "filePath", "sha256", "correlationId")
+ENVELOPE = ("importId", "storageKey", "sha256", "correlationId")
 
 
 class InvalidMessage(Exception):
@@ -42,6 +42,8 @@ def decode(body: bytes) -> dict:
     for key in ENVELOPE:
         if not isinstance(message.get(key), str) or not message[key]:
             raise InvalidMessage(f"missing field {key}")
+    if not storage.is_valid_key(message["storageKey"]):
+        raise InvalidMessage("invalid storageKey")
     return message
 
 
@@ -53,9 +55,10 @@ def reply_body(message: dict, result: dict) -> bytes:
     return json.dumps(envelope, ensure_ascii=False).encode("utf-8")
 
 
-def handle(body: bytes, parse=None):
+def handle(body: bytes, store, parse=None):
     message = decode(body)
-    outcome = (parse or pipeline.parse)(message["filePath"])
+    data = store.fetch(message["storageKey"])
+    outcome = (parse or pipeline.parse_bytes)(data)
     return message, outcome, reply_body(message, outcome.result)
 
 
@@ -88,13 +91,13 @@ def declare(channel):
     channel.queue_declare(queue=PARSED_QUEUE, durable=True)
 
 
-def on_message(channel, method, properties, body: bytes, parse=None):
+def on_message(channel, method, properties, body: bytes, store, parse=None):
     start = time.monotonic()
     ids = ids_from(body)
     try:
-        message, outcome, reply = handle(body, parse)
+        message, outcome, reply = handle(body, store, parse)
     except Exception as exc:
-        # broken message, missing file or a bug, it goes to the dead letter queue and we move on
+        # broken message, missing pdf in storage or a bug, it goes to the dead letter queue and we move on
         log.write(log.failure(exc, elapsed(start), **ids))
         channel.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
         return
@@ -126,14 +129,17 @@ def elapsed(start: float) -> int:
     return round((time.monotonic() - start) * 1000)
 
 
-def run(url: str):
+def run(url: str, store):
     connection = pika.BlockingConnection(pika.URLParameters(url))
     channel = connection.channel()
     declare(channel)
     channel.confirm_delivery()
     # one message at a time, a big statement does not block others waiting on this worker
     channel.basic_qos(prefetch_count=1)
-    channel.basic_consume(queue=PARSE_QUEUE, on_message_callback=on_message)
+    channel.basic_consume(
+        queue=PARSE_QUEUE,
+        on_message_callback=lambda ch, method, props, body: on_message(ch, method, props, body, store),
+    )
     try:
         channel.start_consuming()
     except KeyboardInterrupt:
@@ -144,7 +150,8 @@ def run(url: str):
 
 
 def main() -> int:
-    run(os.environ.get("RABBITMQ_URL", DEFAULT_URL))
+    # without a bucket the worker would nack every message, so it stops right away
+    run(os.environ.get("RABBITMQ_URL", DEFAULT_URL), storage.from_env())
     return 0
 
 

@@ -17,17 +17,16 @@ services:
     build: .
     environment:
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/%2F
+      # the pdfs come from S3. The S3 emulator lives in the statement-workflow compose,
+      # so here they come from your shell. In AWS only the bucket is set, the keys come from the role
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
     depends_on:
       rabbitmq:
         condition: service_healthy
     restart: unless-stopped
     # python as the first process ignores the stop signal, a small init passes it on
     init: true
-    volumes:
-      # the C# service writes the pdfs here, the parser only reads them
-      - uploads:/data/uploads:ro
-
-volumes:
-  uploads:
-    # fixed name, so another compose file can use the same volume
-    name: statement-uploads

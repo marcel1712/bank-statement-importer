@@ -146,3 +146,10 @@ def test_result_is_deterministic(results, name):
     first = json.dumps(results[name], ensure_ascii=False)
     second = json.dumps(run(name), ensure_ascii=False)
     assert first == second
+
+
+@pytest.mark.parametrize("name", ["itau_v1.pdf", "itau_v2.pdf", "scanned.pdf", "encrypted.pdf", "unknown_bank.pdf"])
+def test_bytes_from_storage_give_the_same_result_as_the_file(name):
+    # the worker reads from S3 and the cli reads from disk, both must give the same json
+    path = generate.SAMPLES_DIR / name
+    assert pipeline.parse_bytes(path.read_bytes()).result == pipeline.parse(path).result

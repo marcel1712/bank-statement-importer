@@ -1,4 +1,4 @@
-# Contrato do parser Python (v1)
+# Contrato do parser Python (v2)
 
 Este documento define o que o parser em Python precisa entregar para a API em C# conseguir usar o resultado sem adaptação. Pode ser passado direto para o agente que for escrever o código.
 
@@ -7,7 +7,7 @@ Este documento define o que o parser em Python precisa entregar para a API em C#
 ```text
 Funcionário ──► API C# (.NET 10)
                  │ valida PDF, calcula SHA-256, cria Importação no SQL Server
-                 │ salva o arquivo no volume compartilhado
+                 │ salva o arquivo no S3 com a chave uploads/<sha256>.pdf
                  ▼
             RabbitMQ  fila statement.parse
                  ▼
@@ -106,10 +106,19 @@ Quando `status` não for `success`, `bank`, `account`, `period`, `balances` e `t
 Mensagem de entrada:
 
 ```json
-{ "importId": "uuid", "filePath": "/data/uploads/<sha256>.pdf", "sha256": "...", "correlationId": "uuid" }
+{ "importId": "uuid", "storageKey": "uploads/<sha256>.pdf", "sha256": "...", "correlationId": "uuid" }
 ```
 
 Mensagem de saída: o mesmo envelope com o JSON acima no campo `result`.
+
+- O parser baixa o PDF do bucket pela `storageKey` e lê os bytes em memória, sem gravar em disco. Ele só tem permissão de leitura no bucket.
+- `storageKey` precisa ser exatamente `uploads/` + 64 caracteres hex minúsculos + `.pdf`. Qualquer outra coisa é mensagem inválida e vai para a DLQ sem chegar ao bucket.
+- Objeto que não existe no bucket também vai para a DLQ.
+- Configuração por ambiente: `S3_BUCKET` (obrigatório), `S3_ENDPOINT_URL` (só para o emulador local) e as credenciais pela cadeia padrão da AWS. Na AWS as credenciais vêm do papel do contêiner.
+
+### Mudança da v1 para a v2
+
+O envelope trocou `filePath` (caminho num volume compartilhado) por `storageKey` (chave no S3). O JSON do resultado não mudou e continua com `schemaVersion` 1.0. Os dois lados precisam subir juntos, porque um parser v1 recusa a mensagem v2 por falta de `filePath` e o contrário também.
 
 - `ack` só depois que a publicação em `statement.parsed` for confirmada.
 - A mesma mensagem pode chegar duas vezes. Como o parser é determinístico e não grava nada, reprocessar é seguro. Quem garante que não duplica é o C#.

@@ -5,13 +5,14 @@ Phase 2 reads only the regions of the profile of that layout.
 Every known failure becomes a status. Anything else raises, because it is a bug.
 """
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Optional
 
 from parser import balances, classify, extract, normalize, patterns, result, status
 from parser.classify import Classification
 from parser.features import features_from_pdf
 from parser.profiles import get_profile
-from parser.reader import open_pdf
+from parser.reader import open_bytes
 
 
 @dataclass(frozen=True)
@@ -22,7 +23,12 @@ class Outcome:
 
 
 def parse(path) -> Outcome:
-    with open_pdf(path) as opened:
+    # the cli reads a file from disk, the worker gets the bytes from storage
+    return parse_bytes(Path(path).read_bytes())
+
+
+def parse_bytes(data: bytes) -> Outcome:
+    with open_bytes(data) as opened:
         if not opened.ok:
             return Outcome(result.build(opened.status, opened.sha256, opened.pages, opened.message))
         return parse_document(opened.doc, opened.sha256, opened.pages)
