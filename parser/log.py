@@ -11,7 +11,7 @@ from pathlib import Path
 # correlation_id and import_id are uuids made by the C# api, they say nothing about the statement
 ALLOWED = (
     "level", "correlation_id", "import_id", "status", "pages", "bank", "version", "score",
-    "top", "runner_up", "error", "where", "elapsed_ms",
+    "top", "runner_up", "error", "where", "elapsed_ms", "retry_in_s",
 )
 
 
@@ -59,3 +59,8 @@ def failure(exc: BaseException, elapsed_ms: int, **ids) -> str:
         last = frames[-1]
         where = f"{Path(last.filename).name}:{last.lineno}:{last.name}"
     return line(level="error", error=type(exc).__name__, where=where, elapsed_ms=elapsed_ms, **ids)
+
+
+def reconnecting(exc: BaseException, wait_s: int) -> str:
+    # only the type of the error, the message of a connection error can carry the broker address and user
+    return line(level="warning", error=type(exc).__name__, retry_in_s=wait_s)
