@@ -24,6 +24,10 @@ DEAD_LETTER_QUEUE = "statement.parse.dlq"
 
 DEFAULT_URL = "amqp://guest:guest@localhost:5672/%2F"
 
+# wait between attempts to reach the broker, it doubles up to the limit
+FIRST_WAIT_S = 1
+MAX_WAIT_S = 60
+
 # envelope fields in the order of the contract, the reply keeps them and adds result
 ENVELOPE = ("importId", "storageKey", "sha256", "correlationId")
 
@@ -149,9 +153,40 @@ def run(url: str, store):
             connection.close()
 
 
+def next_wait(wait_s: int) -> int:
+    return min(wait_s * 2, MAX_WAIT_S)
+
+
+def run_forever(url: str, store, run_once=None, sleep=time.sleep, clock=time.monotonic):
+    """Runs until stopped, connecting again with a growing wait when the broker goes away.
+
+    Only broker and network errors are retried. A bug or a missing bucket still stops the process,
+    so a broken deploy shows up instead of looping quietly. The network errors matter because with
+    the broker down its name may not resolve, and pika then raises the socket error as it is.
+    """
+    run_once = run_once or run
+    wait_s = FIRST_WAIT_S
+    while True:
+        started = clock()
+        try:
+            run_once(url, store)
+            return
+        except (pika.exceptions.AMQPError, OSError) as exc:
+            # a connection that lasted a while was healthy, so the next wait starts small again
+            if clock() - started >= MAX_WAIT_S:
+                wait_s = FIRST_WAIT_S
+            log.write(log.reconnecting(exc, wait_s))
+            sleep(wait_s)
+            wait_s = next_wait(wait_s)
+
+
 def main() -> int:
     # without a bucket the worker would nack every message, so it stops right away
-    run(os.environ.get("RABBITMQ_URL", DEFAULT_URL), storage.from_env())
+    store = storage.from_env()
+    try:
+        run_forever(os.environ.get("RABBITMQ_URL", DEFAULT_URL), store)
+    except KeyboardInterrupt:
+        pass
     return 0
 
 

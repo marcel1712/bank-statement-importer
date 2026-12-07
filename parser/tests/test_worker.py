@@ -203,6 +203,87 @@ def test_declare_sets_up_the_dead_letter_queue():
     assert queues == {worker.PARSE_QUEUE, worker.PARSED_QUEUE, worker.DEAD_LETTER_QUEUE}
 
 
+def fake_run(*outcomes):
+    # each call raises the next error, a None means the worker stopped normally
+    calls = []
+
+    def run_once(url, store):
+        calls.append(url)
+        outcome = outcomes[len(calls) - 1]
+        if outcome:
+            raise outcome
+
+    return run_once, calls
+
+
+def never_slept():
+    waits = []
+    return waits, waits.append
+
+
+def test_reconnects_with_a_growing_wait_until_the_broker_is_back():
+    down = pika.exceptions.AMQPConnectionError()
+    run_once, calls = fake_run(down, down, down, None)
+    waits, sleep = never_slept()
+    worker.run_forever("amqp://x", None, run_once=run_once, sleep=sleep)
+    assert len(calls) == 4
+    assert waits == [1, 2, 4]
+
+
+def test_wait_stops_growing_at_the_limit():
+    down = pika.exceptions.StreamLostError()
+    run_once, calls = fake_run(*([down] * 9), None)
+    waits, sleep = never_slept()
+    worker.run_forever("amqp://x", None, run_once=run_once, sleep=sleep)
+    assert waits == [1, 2, 4, 8, 16, 32, 60, 60, 60]
+
+
+def test_a_connection_that_lasted_resets_the_wait():
+    down = pika.exceptions.ConnectionClosed(320, "gone")
+    run_once, _ = fake_run(down, down, down, None)
+    waits, sleep = never_slept()
+    # the third run lasted longer than the limit, so the wait starts again from the first one
+    times = iter([0, 1, 1, 2, 2, 100, 100, 101])
+    worker.run_forever("amqp://x", None, run_once=run_once, sleep=sleep, clock=lambda: next(times))
+    assert waits == [1, 2, 1]
+
+
+@pytest.mark.parametrize("error", [socket.gaierror(-2, "Name or service not known"), ConnectionRefusedError(), TimeoutError()])
+def test_network_errors_are_retried_too(error):
+    # with the broker down its name may not resolve, and pika raises that error as it is
+    run_once, calls = fake_run(error, None)
+    waits, sleep = never_slept()
+    worker.run_forever("amqp://x", None, run_once=run_once, sleep=sleep)
+    assert len(calls) == 2
+    assert waits == [1]
+
+
+def test_a_bug_is_not_retried():
+    run_once, calls = fake_run(RuntimeError("bug"))
+    waits, sleep = never_slept()
+    with pytest.raises(RuntimeError):
+        worker.run_forever("amqp://x", None, run_once=run_once, sleep=sleep)
+    assert len(calls) == 1
+    assert waits == []
+
+
+def test_reconnect_log_has_only_the_error_type(capsys):
+    secret = pika.exceptions.AMQPConnectionError("amqp://user:hunter2@broker.internal:5672 refused")
+    run_once, _ = fake_run(secret, None)
+    worker.run_forever("amqp://x", None, run_once=run_once, sleep=lambda s: None)
+    err = capsys.readouterr().err
+    assert err.strip() == "level=warning error=AMQPConnectionError retry_in_s=1"
+    assert "hunter2" not in err and "broker.internal" not in err
+
+
+def test_amqps_url_checks_the_certificate_and_the_host():
+    # what Amazon MQ needs: TLS on 5671 with the certificate checked, no extra code
+    params = pika.URLParameters("amqps://user:pass@broker.example:5671/%2F")
+    assert params.port == 5671
+    assert params.ssl_options.context.verify_mode.name == "CERT_REQUIRED"
+    assert params.ssl_options.context.check_hostname is True
+
+
 # integration, needs docker compose up -d rabbitmq
 
 def broker_is_up(host="localhost", port=5672) -> bool:

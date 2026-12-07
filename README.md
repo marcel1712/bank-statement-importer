@@ -103,6 +103,11 @@ O worker consome `statement.parse` e publica em `statement.parsed`. A URL do bro
 de `RABBITMQ_URL` (padrão `amqp://guest:guest@localhost:5672/%2F`), e o painel do
 RabbitMQ fica em http://localhost:15672.
 
+Se o broker cair ou o nome dele deixar de resolver, o worker não encerra: ele tenta de novo
+com espera crescente (1, 2, 4 até 60 segundos) e registra uma linha de aviso só com o tipo
+do erro. Erro que não é de rede, como bug ou bucket ausente, continua derrubando o processo.
+Para TLS (Amazon MQ) use `amqps://` na URL: o pika confere o certificado e o nome do host.
+
 ### Com Docker
 
 ```bash
